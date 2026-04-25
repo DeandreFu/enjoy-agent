@@ -1,0 +1,71 @@
+version: "3.9"
+networks:
+  voiceagent: { driver: bridge }
+volumes:
+  redis-data:
+  model-cache:
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes: [redis-data:/data]
+    networks: [voiceagent]
+    restart: unless-stopped
+
+  livekit:
+    image: livekit/livekit-server:v1.7
+    command: --config /etc/livekit.yaml
+    environment:
+      LIVEKIT_DEV: "true"
+    ports: ["7880:7880", "7881:7881/udp", "7882:7882/udp"]
+    volumes: [./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro]
+    networks: [voiceagent]
+    restart: unless-stopped
+
+  api-gateway:
+    build: { context: ., dockerfile: services/api-gateway/Dockerfile }
+    env_file: .env
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      LIVEKIT_INTERNAL_URL: ws://livekit:7880
+      NODE_ENV: development
+    ports: ["3000:3000"]
+    depends_on: [redis, livekit]
+    networks: [voiceagent]
+    restart: unless-stopped
+
+  agent:
+    build: { context: ., dockerfile: services/agent/Dockerfile }
+    env_file: .env
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      WHISPER_API_URL: http://whisper-api:8001
+      FISH_SPEECH_API_URL: http://fish-speech-api:8002
+    depends_on: [livekit, whisper-api, fish-speech-api]
+    networks: [voiceagent]
+    restart: unless-stopped
+
+  whisper-api:
+    build:
+      context: services/whisper-api
+      dockerfile: Dockerfile.gpu
+    env_file: .env
+    volumes: [model-cache:/models]
+    environment:
+      MODEL_PATH: /models/whisper
+      MOCK_GPU: "true"
+    networks: [voiceagent]
+    restart: unless-stopped
+
+  fish-speech-api:
+    build:
+      context: services/fish-speech-api
+      dockerfile: Dockerfile.gpu
+    env_file: .env
+    volumes: [model-cache:/models]
+    environment:
+      MODEL_PATH: /models/fish-speech
+      MOCK_GPU: "true"
+    networks: [voiceagent]
+    restart: unless-stopped

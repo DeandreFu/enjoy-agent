@@ -1,0 +1,65 @@
+/**
+ * Type declarations for window.electronAPI
+ * Exposed via contextBridge in electron/preload.ts
+ */
+export interface ElectronAPI {
+  // Device
+  getDeviceId: () => Promise<string>;
+  registerDevice: (authToken: string, deviceName?: string) => Promise<void>;
+
+  // Workspace file access
+  readFile: (filePath: string) => Promise<string>;
+  listFiles: (
+    directory?: string,
+  ) => Promise<Array<{ name: string; isDirectory: boolean }>>;
+
+  // Tool execution (AI-driven, goes through confirmation dialogs)
+  executeTool: (
+    toolName: string,
+    params: Record<string, unknown>,
+  ) => Promise<unknown>;
+  getToolHistory: (limit?: number) => Promise<ToolExecution[]>;
+
+  // Event listeners (main → renderer)
+  onBridgeIncoming: (
+    callback: (payload: BridgeIncomingPayload) => void,
+  ) => void;
+  onVoiceStatus: (callback: (status: string) => void) => void;
+  onLiveKitConnect: (
+    callback: (info: { deviceId: string; apiUrl: string }) => void,
+  ) => void;
+
+  // Lifecycle notifications (renderer → main)
+  notifyLiveKitConnected: () => void;
+  notifyLiveKitDisconnected: () => void;
+  sendBridgeCallRequest: (payload: {
+    sessionId: string;
+    fromUserId: string;
+  }) => void;
+
+  // Bridge call actions
+  acceptBridge: (sessionId: string) => Promise<void>;
+  rejectBridge: (sessionId: string) => Promise<void>;
+  endBridge: (sessionId: string) => Promise<void>;
+}
+
+export type BridgeIncomingPayload =
+  | { type: "call-request"; sessionId: string; fromUserId: string }
+  | { type: "accepted"; sessionId: string }
+  | { type: "rejected"; sessionId: string }
+  | { type: "ended"; sessionId: string };
+
+export type ToolExecution = {
+  id: number;
+  tool_name: string;
+  params: string;
+  result: string | null;
+  error: string | null;
+  executed_at: number;
+};
+
+declare global {
+  interface Window {
+    electronAPI: ElectronAPI;
+  }
+}

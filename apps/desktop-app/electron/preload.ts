@@ -1,0 +1,75 @@
+import { ipcRenderer, contextBridge } from "electron";
+import { IPC } from "@voiceagent/shared-types";
+
+// Expose a typed, safe API to the renderer process via contextBridge
+// nodeIntegration: false, contextIsolation: true — never expose ipcRenderer directly
+contextBridge.exposeInMainWorld("electronAPI", {
+  // Device
+  getDeviceId: (): Promise<string> => ipcRenderer.invoke(IPC.DEVICE_GET_ID),
+
+  // Workspace
+  readFile: (filePath: string): Promise<string> =>
+    ipcRenderer.invoke(IPC.WORKSPACE_READ, filePath),
+  listFiles: (
+    directory?: string,
+  ): Promise<Array<{ name: string; isDirectory: boolean }>> =>
+    ipcRenderer.invoke(IPC.WORKSPACE_LIST, directory),
+
+  // Tool execution (goes through IPC for security + confirmation)
+  executeTool: (
+    toolName: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> => ipcRenderer.invoke(IPC.TOOL_EXECUTE, toolName, params),
+
+  // Tool audit history
+  getToolHistory: (limit?: number): Promise<unknown[]> =>
+    ipcRenderer.invoke("tool:get-history", limit),
+
+  // Events from main to renderer
+  onBridgeIncoming: (callback: (payload: unknown) => void) => {
+    ipcRenderer.on(IPC.BRIDGE_INCOMING, (_event, payload) => callback(payload));
+  },
+
+  onVoiceStatus: (callback: (status: string) => void) => {
+    ipcRenderer.on(IPC.VOICE_STATUS, (_event, status) =>
+      callback(status as string),
+    );
+  },
+
+  onLiveKitConnect: (
+    callback: (info: { deviceId: string; apiUrl: string }) => void,
+  ) => {
+    ipcRenderer.on("livekit:connect", (_event, info) =>
+      callback(info as { deviceId: string; apiUrl: string }),
+    );
+  },
+
+  // Notify main of LiveKit lifecycle changes
+  notifyLiveKitConnected: (): void => {
+    ipcRenderer.send("livekit:connected");
+  },
+
+  notifyLiveKitDisconnected: (): void => {
+    ipcRenderer.send("livekit:disconnected");
+  },
+
+  // Forward bridge data messages to main for dialog/routing
+  sendBridgeCallRequest: (payload: {
+    sessionId: string;
+    fromUserId: string;
+  }): void => {
+    ipcRenderer.send("bridge:call-request", payload);
+  },
+
+  // Bridge actions
+  acceptBridge: (sessionId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.BRIDGE_ACCEPT, sessionId),
+  rejectBridge: (sessionId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.BRIDGE_REJECT, sessionId),
+  endBridge: (sessionId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.BRIDGE_END, sessionId),
+
+  // Device registration (renderer provides Supabase JWT)
+  registerDevice: (authToken: string, deviceName?: string): Promise<void> =>
+    ipcRenderer.invoke("device:register", authToken, deviceName),
+});
