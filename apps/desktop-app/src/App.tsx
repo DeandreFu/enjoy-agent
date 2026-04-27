@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import IncomingCall from "./pages/IncomingCall";
 import { VoiceSession } from "./pages/VoiceSession";
@@ -8,21 +10,30 @@ import "./App.css";
 
 const queryClient = new QueryClient();
 
-export type Page = "dashboard" | "voice" | "incoming-call";
+export type Page = "login" | "dashboard" | "voice" | "incoming-call";
 
 function AppContent() {
-  const [page, setPage] = useState<Page>("dashboard");
+  const [page, setPage] = useState<Page>("login");
+  const [initialised, setInitialised] = useState(false);
   const { incomingCall, accept, reject } = useBridgeIncoming();
 
+  // Task 3.2: On mount check stored auth token to decide initial page
+  useEffect(() => {
+    void window.electronAPI.storeGet("authToken").then((token) => {
+      setPage(token ? "dashboard" : "login");
+      setInitialised(true);
+    });
+  }, []);
+
   // Auto-navigate to incoming-call screen when a call arrives
-  useState(() => {
+  useEffect(() => {
     window.electronAPI?.onBridgeIncoming((payload) => {
       const p = payload as { type: string };
       if (p.type === "call-request") {
         setPage("incoming-call");
       }
     });
-  });
+  }, []);
 
   const handleAccept = async (): Promise<void> => {
     await accept();
@@ -34,10 +45,28 @@ function AppContent() {
     setPage("dashboard");
   };
 
+  // Don't render until token check completes (avoids flash)
+  if (!initialised) return null;
+
   return (
-    <div className="app">
-      {page === "dashboard" && <Dashboard />}
-      {page === "voice" && <VoiceSession />}
+    <div className="app h-screen bg-background text-foreground">
+      {/* Task 3.3: pass onSuccess to Login */}
+      {page === "login" && (
+        <Login onSuccess={() => setPage("dashboard")} />
+      )}
+      {/* Task 3.4: pass onSignOut down to child pages */}
+      {page === "dashboard" && (
+        <Dashboard
+          onNavigate={setPage}
+          onSignOut={() => setPage("login")}
+        />
+      )}
+      {page === "voice" && (
+        <VoiceSession
+          onDisconnect={() => setPage("dashboard")}
+          onSignOut={() => setPage("login")}
+        />
+      )}
       {page === "incoming-call" && incomingCall && (
         <IncomingCall
           payload={incomingCall}
@@ -45,7 +74,12 @@ function AppContent() {
           onReject={() => void handleReject()}
         />
       )}
-      {page === "incoming-call" && !incomingCall && <Dashboard />}
+      {page === "incoming-call" && !incomingCall && (
+        <Dashboard
+          onNavigate={setPage}
+          onSignOut={() => setPage("login")}
+        />
+      )}
     </div>
   );
 }
@@ -53,7 +87,9 @@ function AppContent() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppContent />
+      <TooltipProvider>
+        <AppContent />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

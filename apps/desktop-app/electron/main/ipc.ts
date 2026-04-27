@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
+import Store from "electron-store";
 import { IPC } from "@voiceagent/shared-types";
 import { executeTool, getRecentExecutions } from "./tool.executor.js";
 import {
@@ -8,11 +9,22 @@ import {
 } from "./livekit.manager.js";
 import { getDeviceId } from "./device.js";
 
+const store = new Store<Record<string, string>>();
+
 /**
  * Registers all IPC handlers. Must be called once during app setup.
  * win() returns the current BrowserWindow (may change during lifecycle).
  */
 export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
+  // --- electron-store key/value persistence ---
+  ipcMain.handle("store:set", (_event, key: string, value: string): void => {
+    store.set(key, value);
+  });
+
+  ipcMain.handle("store:get", (_event, key: string): string | null => {
+    return (store.get(key) as string | undefined) ?? null;
+  });
+
   // --- Device ---
   ipcMain.handle(IPC.DEVICE_GET_ID, (): string => {
     return getDeviceId();

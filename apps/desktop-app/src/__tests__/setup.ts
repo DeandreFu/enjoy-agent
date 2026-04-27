@@ -16,6 +16,8 @@ const mockElectronAPI = {
   listFiles: vi.fn().mockResolvedValue([]),
   executeTool: vi.fn().mockResolvedValue({ result: null }),
   getToolHistory: vi.fn().mockResolvedValue([]),
+  storeSet: vi.fn().mockResolvedValue(undefined),
+  storeGet: vi.fn().mockResolvedValue(null),
 };
 
 Object.defineProperty(window, "electronAPI", {

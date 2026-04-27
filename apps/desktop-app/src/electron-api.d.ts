@@ -38,6 +38,10 @@ export interface ElectronAPI {
   acceptBridge: (sessionId: string) => Promise<void>;
   rejectBridge: (sessionId: string) => Promise<void>;
   endBridge: (sessionId: string) => Promise<void>;
+
+  // electron-store persistence
+  storeSet: (key: string, value: string) => Promise<void>;
+  storeGet: (key: string) => Promise<string | null>;
 }
 
 export type BridgeIncomingPayload =

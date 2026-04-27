@@ -9,23 +9,23 @@
 /* Source of truth: design-system/voiceagent/MASTER.md                         */
 
 @theme {
-  /* Color tokens */
-  --color-background: #FAF5FF;
-  --color-foreground: #1E1B4B;
-  --color-primary: #7C3AED;
+  /* Color tokens — AI-Native dark theme (design-system/voiceagent/MASTER.md) */
+  --color-background: #09090b;
+  --color-foreground: #fafafa;
+  --color-primary: #6366f1;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #A78BFA;
-  --color-secondary-foreground: #1E1B4B;
-  --color-accent: #06B6D4;
+  --color-secondary: #27272a;
+  --color-secondary-foreground: #fafafa;
+  --color-accent: #3b82f6;
   --color-accent-foreground: #ffffff;
-  --color-muted: #EDE9FE;
-  --color-muted-foreground: #6D6899;
-  --color-card: #ffffff;
-  --color-card-foreground: #1E1B4B;
-  --color-border: #DDD6FE;
-  --color-input: #DDD6FE;
-  --color-ring: #7C3AED;
-  --color-destructive: #DC2626;
+  --color-muted: #27272a;
+  --color-muted-foreground: #a1a1aa;
+  --color-card: #18181b;
+  --color-card-foreground: #fafafa;
+  --color-border: #3f3f46;
+  --color-input: #3f3f46;
+  --color-ring: #6366f1;
+  --color-destructive: #ef4444;
   --color-destructive-foreground: #ffffff;
 
   /* Spacing scale */
@@ -45,7 +45,7 @@
 
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 
   /* Radius tokens */
   --radius: 0.5rem;

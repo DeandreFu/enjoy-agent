@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { IncomingCall as IncomingCallData } from "../hooks/useBridgeIncoming";
 
 type Props = {
@@ -10,7 +13,9 @@ type Props = {
 export default function IncomingCall({ payload, onAccept, onReject }: Props) {
   const [loading, setLoading] = useState(false);
 
-  async function handleAccept() {
+  const initials = (payload.fromUserId ?? "??").slice(0, 2).toUpperCase();
+
+  const handleAccept = async (): Promise<void> => {
     setLoading(true);
     try {
       await window.electronAPI.acceptBridge(payload.sessionId);
@@ -18,9 +23,9 @@ export default function IncomingCall({ payload, onAccept, onReject }: Props) {
     } finally {
       setLoading(false);
     }
-  }
+  };
 
-  async function handleReject() {
+  const handleReject = async (): Promise<void> => {
     setLoading(true);
     try {
       await window.electronAPI.rejectBridge(payload.sessionId);
@@ -28,57 +33,58 @@ export default function IncomingCall({ payload, onAccept, onReject }: Props) {
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        fontFamily: "system-ui",
-        background: "#0f172a",
-        color: "#fff",
-      }}
-    >
-      <div style={{ fontSize: "48px", marginBottom: "24px" }}>📱</div>
-      <h1 style={{ marginBottom: "8px" }}>Incoming Bridge Call</h1>
-      <p style={{ color: "#94a3b8", marginBottom: "48px" }}>
-        From: {payload.fromUserId ?? "Unknown user"}
-      </p>
-      <div style={{ display: "flex", gap: "16px" }}>
-        <button
-          style={{
-            padding: "16px 32px",
-            borderRadius: "32px",
-            border: "none",
-            background: "#22c55e",
-            color: "#fff",
-            fontSize: "18px",
-            cursor: "pointer",
-          }}
+    <div className="flex h-screen flex-col items-center justify-center gap-8 bg-zinc-950 text-zinc-50">
+      {/* Animated avatar ring */}
+      <div className="relative flex items-center justify-center">
+        <span className="absolute inset-0 rounded-full bg-indigo-500/40 animate-ping" />
+        <Avatar className="h-20 w-20 text-xl">
+          <AvatarFallback className="bg-indigo-600 text-zinc-50 font-semibold">
+            {initials}
+          </AvatarFallback>
+        </Avatar>
+      </div>
+
+      {/* Heading + caller */}
+      <div className="flex flex-col items-center gap-1 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Incoming Bridge Call
+        </h1>
+        <p className="text-sm text-zinc-400">
+          {payload.fromUserId ?? "Unknown user"}
+        </p>
+      </div>
+
+      {/* Accept / Reject */}
+      <div className="flex gap-4">
+        <Button
+          size="lg"
+          disabled={loading}
           onClick={() => void handleAccept()}
-          disabled={loading}
+          className="rounded-full bg-green-500 px-8 hover:bg-green-600 disabled:opacity-60"
         >
-          Accept
-        </button>
-        <button
-          style={{
-            padding: "16px 32px",
-            borderRadius: "32px",
-            border: "none",
-            background: "#ef4444",
-            color: "#fff",
-            fontSize: "18px",
-            cursor: "pointer",
-          }}
+          {loading ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          ) : (
+            "Accept"
+          )}
+        </Button>
+
+        <Button
+          variant="destructive"
+          size="lg"
+          disabled={loading}
           onClick={() => void handleReject()}
-          disabled={loading}
+          className="rounded-full px-8 disabled:opacity-60"
         >
-          Reject
-        </button>
+          {loading ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          ) : (
+            "Reject"
+          )}
+        </Button>
       </div>
     </div>
   );
