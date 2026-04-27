@@ -82,11 +82,3 @@ app.on("window-all-closed", () => {
 
 // Suppress "unused" import warning — IPC is used transitively via registerIpcHandlers
 void IPC;
-
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
-});
-
-app.whenReady().then(createWindow);
