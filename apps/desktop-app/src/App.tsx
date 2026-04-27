@@ -5,12 +5,23 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import IncomingCall from "./pages/IncomingCall";
 import { VoiceSession } from "./pages/VoiceSession";
+import { ConfigGuide } from "./pages/ConfigGuide";
 import { useBridgeIncoming } from "./hooks/useBridgeIncoming";
 import "./App.css";
 
 const queryClient = new QueryClient();
 
 export type Page = "login" | "dashboard" | "voice" | "incoming-call";
+
+/** Returns true when all critical env vars are present and non-placeholder. */
+function isConfigured(): boolean {
+  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+  const key = import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined;
+  if (!url || !key) return false;
+  if (url.includes("your-supabase") || url === "http://localhost:54321") return false;
+  if (key === "placeholder") return false;
+  return true;
+}
 
 function AppContent() {
   const [page, setPage] = useState<Page>("login");
@@ -85,6 +96,10 @@ function AppContent() {
 }
 
 function App() {
+  if (!isConfigured()) {
+    return <ConfigGuide />;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
