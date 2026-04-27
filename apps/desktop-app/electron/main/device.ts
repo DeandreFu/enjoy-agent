@@ -1,15 +1,7 @@
-import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
+import Store from "electron-store";
 
-// electron-store is CommonJS — use createRequire for ESM compatibility
-const require = createRequire(import.meta.url);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Store = require("electron-store") as new (opts: any) => {
-  get(key: string): unknown;
-  set(key: string, value: unknown): void;
-};
-
-const store = new Store({ name: "voiceagent-device" });
+const store = new Store<{ deviceId: string }>({ name: "voiceagent-device" });
 
 let _deviceId: string | null = null;
 
