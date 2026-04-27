@@ -1,0 +1,26 @@
+import "@testing-library/jest-dom";
+import { vi } from "vitest";
+
+// Mock the Electron contextBridge API so renderer-side code can be tested in jsdom
+const mockElectronAPI = {
+  getDeviceId: vi.fn().mockResolvedValue("test-device-id"),
+  onBridgeIncoming: vi.fn(),
+  onVoiceStatus: vi.fn(),
+  onLiveKitConnect: vi.fn(),
+  notifyLiveKitConnected: vi.fn().mockResolvedValue(undefined),
+  notifyLiveKitDisconnected: vi.fn().mockResolvedValue(undefined),
+  sendBridgeCallRequest: vi.fn().mockResolvedValue(undefined),
+  acceptBridge: vi.fn().mockResolvedValue(undefined),
+  rejectBridge: vi.fn().mockResolvedValue(undefined),
+  readFile: vi.fn().mockResolvedValue(""),
+  listFiles: vi.fn().mockResolvedValue([]),
+  executeTool: vi.fn().mockResolvedValue({ result: null }),
+  getToolHistory: vi.fn().mockResolvedValue([]),
+};
+
+Object.defineProperty(window, "electronAPI", {
+  value: mockElectronAPI,
+  writable: true,
+});
+
+export { mockElectronAPI };

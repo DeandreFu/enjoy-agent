@@ -1,9 +1,16 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "YourAppID",
+  "appId": "app.voiceagent.desktop",
   "asar": true,
-  "productName": "YourAppName",
+  "productName": "VoiceAgent",
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "voiceagent",
+      "repo": "enjoy-agent"
+    }
+  ],
   "directories": {
     "output": "release/${version}"
   },

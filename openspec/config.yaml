@@ -1,20 +1,81 @@
 schema: spec-driven
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+context: |
+  # VoiceAgent — AI-powered voice assistant desktop + mobile app
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  ## Monorepo Structure (Turborepo + pnpm workspaces)
+  - apps/desktop-app   → Electron 33 + React 18 + Vite (renderer) + TypeScript strict
+  - apps/mobile        → React Native 0.76.3 + Expo ~52 + Expo Router
+  - services/agent     → @livekit/agents ^1.0.0 (Python-based, STT + TTS + AI)
+  - services/api-gateway → Fastify 5, Zod schemas, LiveKit token signing
+  - packages/shared-types, voice-protocol, livekit-utils → shared TS packages
+
+  ## Backend Services (already operational)
+  - Supabase: auth (email/password), database (RLS enabled), no custom JWT
+  - API Gateway: Fastify 5, issues LiveKit room tokens; scope = token signing + bridge orchestration
+  - LiveKit SFU: self-hosted; desktop joins room `desktop:{deviceId}`; agent joins same room
+  - Agent: faster-whisper STT + Fish Speech TTS; OpenAI-compatible APIs
+  - External APIs: whisper-api POST /v1/audio/transcriptions, fish-speech-api POST /v1/audio/speech
+
+  ## Desktop App (apps/desktop-app) — KEY CONSTRAINTS
+  - Electron security: nodeIntegration: false, contextIsolation: true — ALWAYS
+  - Renderer ↔ main ONLY via window.electronAPI (contextBridge). Never expose ipcRenderer directly
+  - livekit-client runs in renderer (browser WebRTC); livekit-server-sdk runs in main only
+  - Supabase client in renderer only — never in main process
+  - Auth token forwarded to main via storeSet IPC for API gateway calls main makes directly
+  - CSS: Tailwind CSS v4 (@tailwindcss/vite plugin), shadcn-ui (new-york style, zinc base, CSS vars)
+  - shadcn reuse-first: ALWAYS check src/components/ui/ before creating custom components
+  - Only build custom components for domain-specific UI (VoiceOrb, WaveformVisualizer) with no shadcn equivalent
+  - Design system: dark-only AI-Native theme per design-system/MASTER.md (AI/Chatbot Platform category)
+  - Tests: Vitest + jsdom in src/__tests__/, Playwright E2E in src/e2e/
+
+  ## Mobile App (apps/mobile) — KEY CONSTRAINTS
+  - No browser APIs (no document, window, navigator.mediaDevices)
+  - Audio: @livekit/react-native AudioSession APIs only
+  - Navigation: Expo Router file-based (app/ directory) only. No React Navigation
+  - Styling: StyleSheet.create() only — no NativeWind, no styled-components
+  - Supabase: AsyncStorage adapter, detectSessionInUrl: false
+
+  ## TypeScript Rules (all packages)
+  - strict: true always. No `any`, no `as unknown as X`
+  - Runtime validation: zod only — no manual type guards on external data
+  - `type` for plain data shapes; `interface` only when extension is needed
+  - All async functions return explicit Promise<T>
+  - No barrel index.ts re-exports — use direct named imports
+
+  ## Testing (TDD)
+  - Write test file BEFORE implementing any module
+  - Tests in src/__tests__/ co-located with source; describe + it, vi.mock()
+  - Every exported function must have at least one test
+
+  ## Git Conventions
+  - Conventional commits: type(scope): description
+  - Types: feat fix test docs refactor chore
+  - One logical change per commit
+
+  ## Pinned Versions
+  - @livekit/agents ^1.0.0, livekit-client ^2.5.0, livekit-server-sdk ^2.7.0
+  - @livekit/react-native ^2.4.0, @supabase/supabase-js ^2.46.0
+  - fastify ^5.1.0, zod ^3.23.0, vitest ^2.1.0
+  - expo ~52.0.0, react-native 0.76.3, electron ^33.2.0
+  - typescript ^5.6.0, turbo ^2.3.0
+
+rules:
+  proposal:
+    - Keep proposals under 2 pages
+    - Always include a Non-Goals section implicitly via the Capabilities section scope
+    - Capabilities names must be kebab-case and match future spec folder names exactly
+  design:
+    - Every Decision must include "Alternative considered" with rationale for rejection
+    - Security decisions must explicitly reference the Electron contextBridge constraint
+    - Migration Plan must include a rollback strategy
+  specs:
+    - Every Requirement must have at least one Scenario with WHEN/THEN format
+    - Use SHALL for normative requirements (not should/may)
+    - Scenarios must use exactly 4 hashtags (####) — never 3
+    - UI specs must reference specific shadcn-ui component names where applicable
+  tasks:
+    - Every task must be a checkbox using `- [ ] X.Y` format
+    - Tasks must be ordered by dependency (infrastructure before UI before tests)
+    - Every group must end with a verification/test task
+    - Final group must include a commit task with conventional commit message

@@ -1,0 +1,47 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'apps/desktop-app/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/desktop-app/**'
+      - 'packages/**'
+
+jobs:
+  test:
+    name: Lint + Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter @voiceagent/desktop lint
+
+      - name: Type check
+        run: pnpm --filter @voiceagent/desktop exec tsc --noEmit
+
+      - name: Unit tests
+        run: pnpm --filter @voiceagent/desktop test:unit
+
+      - name: Unit test coverage
+        run: pnpm --filter @voiceagent/desktop test:unit:coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
