@@ -36,18 +36,23 @@ RUN pip3 install --no-cache-dir \
 #   curl -L https://github.com/fishaudio/fish-speech/archive/refs/tags/v1.5.0.tar.gz \
 #     -o services/fish-speech-api/fish-speech-1.5.0.tar.gz
 COPY fish-speech-1.5.0.tar.gz /tmp/fish-speech-1.5.0.tar.gz
-ENV SETUPTOOLS_SCM_PRETEND_VERSION=1.5.0
+# 解压源码到 /opt，使 tools/ 和 fish_speech/ 直接可 import
+# pip install 安装 dist-info（--no-deps 跳过重包依赖）
 RUN pip3 install --no-cache-dir setuptools setuptools-scm \
-  && pip3 install --no-cache-dir --no-deps /tmp/fish-speech-1.5.0.tar.gz
+  && tar -xzf /tmp/fish-speech-1.5.0.tar.gz -C /opt \
+  && SETUPTOOLS_SCM_PRETEND_VERSION=1.5.0 pip3 install --no-cache-dir --no-deps /tmp/fish-speech-1.5.0.tar.gz
+ENV PYTHONPATH="/opt/fish-speech-1.5.0:${PYTHONPATH}"
 
-# ── Layer 3: 推理依赖（明确列出，跳过训练/UI 相关重包）─────────────
-RUN pip3 install --no-cache-dir \
+# ── Layer 3a: transformers 单独安装（带 --no-deps 避免拉取 nvidia-cudnn 大包）──
+# 基础镜像已含 CUDA 12.1 运行时，不需要额外的 nvidia-cudnn-cu12 轮子
+RUN pip3 install --no-cache-dir --no-deps "transformers>=4.45.2" \
+  && pip3 install --no-cache-dir regex tokenizers safetensors huggingface-hub
+
+# ── Layer 3b: 纯 CPU 推理依赖（无 CUDA 传递依赖）────────────────────
+RUN pip3 install --no-cache-dir --timeout 300 \
   "numpy<=1.26.4" \
   loguru>=0.6.0 \
   einops>=0.7.0 \
-  "einx[torch]==0.2.2" \
-  "vector_quantize_pytorch==1.14.24" \
-  "transformers>=4.45.2" \
   natsort>=8.4.0 \
   tiktoken>=0.8.0 \
   "pydantic==2.9.2" \
@@ -57,10 +62,79 @@ RUN pip3 install --no-cache-dir \
   pyrootutils>=1.0.4 \
   zstandard>=0.22.0
 
+# ── Layer 3c: torch 相关包用 --no-deps（避免重新拉取 nvidia CUDA wheel）──
+# torch 已在 Layer 1 安装；这些包只调用 torch API，无需重复安装其依赖树
+RUN pip3 install --no-cache-dir --no-deps \
+  "einx[torch]==0.2.2" \
+  "vector_quantize_pytorch==1.14.24"
+
+# ── Layer 3d: torch 2.4.1+cu121 需要的 CUDA 共享库──────────────────
+# 基础镜像 cudnn8-runtime 缺少以下库；pip wheel 安装到
+# /usr/local/lib/python3.10/dist-packages/nvidia/*/lib/
+# torch.__init__ 会自动把这些路径加入 LD_LIBRARY_PATH
+# --no-deps: 避免重复拉取已有的 cublas/curand/cusparse 等
+RUN pip3 install --no-cache-dir --no-deps --timeout 600 \
+  nvidia-cudnn-cu12 \
+  nvidia-cuda-cupti-cu12 \
+  nvidia-nccl-cu12 \
+  nvidia-nvjitlink-cu12 \
+  nvidia-cuda-nvrtc-cu12 \
+  nvidia-nvtx-cu12
+
 # ── Layer 4: API server ──────────────────────────────────────────────
-RUN pip3 install --no-cache-dir \
+RUN pip3 install --no-cache-dir --timeout 300 \
   fastapi==0.115.0 \
   "uvicorn[standard]==0.31.0"
+
+# ── Layer 5: 推理运行时依赖（非训练框架）────────────────────────────
+# loralib: fish_speech/models/text2semantic/lora.py 的直接导入
+# frozendict: fish_speech/models/vqgan/modules/fsq.py 的直接导入
+# hydra-core + lightning-utilities: 小包（utils patch 后不再需要，保留供其他模块）
+RUN pip3 install --no-cache-dir --timeout 300 loralib frozendict hydra-core lightning-utilities
+
+# ── Layer 6: 手术补丁：完全替换 fish_speech/utils/__init__.py ─────────
+# 原文件通过 utils.py → rich_utils.py → logging_utils.py 间接拉入整个训练框架
+# 推理路径只用 autocast_exclude_mps、set_seed、RankedLogger，直接内联，切断所有训练依赖链
+RUN printf '%s\n' \
+  'import logging, random' \
+  'from contextlib import nullcontext' \
+  'from typing import Mapping, Optional' \
+  'import numpy as np' \
+  'import torch' \
+  'from lightning_utilities.core.rank_zero import rank_prefixed_message, rank_zero_only' \
+  '' \
+  'class RankedLogger(logging.LoggerAdapter):' \
+  '    def __init__(self, name=__name__, rank_zero_only=True, extra=None):' \
+  '        super().__init__(logging.getLogger(name), extra=extra)' \
+  '        self.rank_zero_only = rank_zero_only' \
+  '    def log(self, level, msg, rank=None, *args, **kwargs):' \
+  '        if self.isEnabledFor(level):' \
+  '            msg, kwargs = self.process(msg, kwargs)' \
+  '            current_rank = getattr(rank_zero_only, "rank", 0)' \
+  '            if self.rank_zero_only:' \
+  '                if current_rank == 0: self.logger.log(level, msg, *args, **kwargs)' \
+  '            else:' \
+  '                if rank is None: self.logger.log(level, msg, *args, **kwargs)' \
+  '                elif current_rank == rank: self.logger.log(level, msg, *args, **kwargs)' \
+  '' \
+  'def autocast_exclude_mps(device_type: str, dtype: torch.dtype):' \
+  '    return nullcontext() if torch.backends.mps.is_available() else torch.autocast(device_type, dtype)' \
+  '' \
+  'def set_seed(seed: int):' \
+  '    if seed < 0: seed = -seed' \
+  '    if seed > (1 << 31): seed = 1 << 31' \
+  '    random.seed(seed)' \
+  '    np.random.seed(seed)' \
+  '    torch.manual_seed(seed)' \
+  '    if torch.cuda.is_available():' \
+  '        torch.cuda.manual_seed(seed)' \
+  '        torch.cuda.manual_seed_all(seed)' \
+  '    if torch.backends.cudnn.is_available():' \
+  '        torch.backends.cudnn.deterministic = True' \
+  '        torch.backends.cudnn.benchmark = False' \
+  '' \
+  '__all__ = ["RankedLogger", "autocast_exclude_mps", "set_seed"]' \
+  > /opt/fish-speech-1.5.0/fish_speech/utils/__init__.py
 
 COPY src/ ./src/
 

@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir \
 RUN pip install --no-cache-dir faster-whisper==1.0.3
 
 RUN pip install --no-cache-dir \
+  requests \
   fastapi==0.115.0 \
   "uvicorn[standard]==0.31.0" \
   python-multipart==0.0.12 \
