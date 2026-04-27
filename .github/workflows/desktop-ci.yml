@@ -4,14 +4,14 @@ on:
   push:
     branches: [main, develop]
     paths:
-      - 'apps/desktop-app/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
+      - "apps/desktop-app/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
   pull_request:
     branches: [main]
     paths:
-      - 'apps/desktop-app/**'
-      - 'packages/**'
+      - "apps/desktop-app/**"
+      - "packages/**"
 
 jobs:
   test:
@@ -27,8 +27,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'pnpm'
+          node-version: "20"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
