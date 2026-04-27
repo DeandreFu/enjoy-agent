@@ -1,1 +1,76 @@
-# see doc/04-backend.md
+# Production GPU image for fish-speech-api
+# Requires NVIDIA Container Toolkit and driver >= 525 (CUDA 12.1 compatible)
+FROM nvcr.io/nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+  PYTHONDONTWRITEBYTECODE=1 \
+  PYTHONUNBUFFERED=1
+
+# 切换阿里云 apt 镜像 + 安装系统依赖
+RUN sed -i 's|http://archive.ubuntu.com|https://mirrors.aliyun.com|g; s|http://security.ubuntu.com|https://mirrors.aliyun.com|g' /etc/apt/sources.list \
+  && apt-get update && apt-get install -y --no-install-recommends \
+  python3 python3-pip python3-dev \
+  libsndfile1 ffmpeg libgomp1 \
+  && rm -rf /var/lib/apt/lists/*
+
+# 配置阿里云 PyPI 镜像（国内加速）
+RUN pip3 config set global.index-url https://mirrors.aliyun.com/pypi/simple/ \
+  && pip3 config set global.trusted-host mirrors.aliyun.com
+
+WORKDIR /app
+
+# ── Layer 1: torch 2.4.1+cu121（大包，单独一层提高缓存命中率）────────
+# 阿里云镜像没有 +cu121 变体，使用 PyTorch 官方 whl 服务器
+# --no-deps 跳过 sympy hash 校验（aliyun 代理会修改 files.pythonhosted.org 内容）
+# driver >= 525 向下兼容 CUDA 12.1 运行时
+RUN pip3 install --no-cache-dir --no-deps \
+  torch==2.4.1+cu121 torchaudio==2.4.1+cu121 \
+  --index-url https://download.pytorch.org/whl/cu121
+# torch 的运行时依赖（单独安装，走阿里云镜像加速）
+RUN pip3 install --no-cache-dir \
+  filelock fsspec "jinja2>=3.0" "MarkupSafe>=2.0" networkx \
+  "typing-extensions>=4.8.0" sympy mpmath
+
+# ── Layer 2: fish-speech 1.5.0（从本地 tarball 安装，无需访问 GitHub）────
+# 构建前先在宿主机下载：
+#   curl -L https://github.com/fishaudio/fish-speech/archive/refs/tags/v1.5.0.tar.gz \
+#     -o services/fish-speech-api/fish-speech-1.5.0.tar.gz
+COPY fish-speech-1.5.0.tar.gz /tmp/fish-speech-1.5.0.tar.gz
+ENV SETUPTOOLS_SCM_PRETEND_VERSION=1.5.0
+RUN pip3 install --no-cache-dir setuptools setuptools-scm \
+  && pip3 install --no-cache-dir --no-deps /tmp/fish-speech-1.5.0.tar.gz
+
+# ── Layer 3: 推理依赖（明确列出，跳过训练/UI 相关重包）─────────────
+RUN pip3 install --no-cache-dir \
+  "numpy<=1.26.4" \
+  loguru>=0.6.0 \
+  einops>=0.7.0 \
+  "einx[torch]==0.2.2" \
+  "vector_quantize_pytorch==1.14.24" \
+  "transformers>=4.45.2" \
+  natsort>=8.4.0 \
+  tiktoken>=0.8.0 \
+  "pydantic==2.9.2" \
+  "opencc-python-reimplemented==0.1.7" \
+  "librosa>=0.10.1" \
+  cachetools \
+  pyrootutils>=1.0.4 \
+  zstandard>=0.22.0
+
+# ── Layer 4: API server ──────────────────────────────────────────────
+RUN pip3 install --no-cache-dir \
+  fastapi==0.115.0 \
+  "uvicorn[standard]==0.31.0"
+
+COPY src/ ./src/
+
+# 防止 pyrootutils 找不到 .project-root 报错
+RUN touch /app/.project-root
+
+# Model weights are mounted at runtime: -v /host/models/fish-speech:/models/fish-speech
+ENV MODEL_PATH=/models/fish-speech
+ENV MOCK_GPU=false
+
+EXPOSE 8002
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8002"]

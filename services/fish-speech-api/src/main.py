@@ -32,6 +32,8 @@ class SpeechRequest(BaseModel):
     model: str = "tts-1"
     input: str
     voice: str = "default"
+    # Only wav is natively produced; other formats accepted for API compatibility
+    # but audio is always returned as wav bytes.
     response_format: Literal["mp3", "opus",
                              "aac", "flac", "wav", "pcm"] = "wav"
     speed: float = 1.0
@@ -56,11 +58,16 @@ async def speech(
 ):
     verify_auth(authorization)
 
-    audio_bytes = synthesize(request.input, voice=request.voice)
+    try:
+        audio_bytes = synthesize(request.input, voice=request.voice)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    # Synthesis always produces WAV; response_format is accepted for compatibility
+    # but transcoding is not performed — clients should request "wav" explicitly.
     media_type = "audio/wav"
-    if request.response_format == "mp3":
-        media_type = "audio/mpeg"
 
     def audio_stream():
         chunk_size = 4096

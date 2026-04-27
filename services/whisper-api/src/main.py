@@ -7,6 +7,9 @@ from .transcribe import load_model, is_model_loaded, transcribe_audio
 
 WHISPER_API_KEY = os.environ.get("WHISPER_API_KEY", "")
 
+# 25 MB — protects against OOM from huge audio uploads
+_MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
 
 def verify_auth(authorization: str | None) -> None:
     if not WHISPER_API_KEY:
@@ -55,5 +58,19 @@ async def transcriptions(
     verify_auth(authorization)
 
     audio_bytes = await file.read()
-    text = transcribe_audio(audio_bytes, language=language)
+
+    if len(audio_bytes) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Audio file too large: max {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+        )
+
+    try:
+        text = transcribe_audio(audio_bytes, language=language)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500, detail=f"Transcription failed: {exc}") from exc
+
     return JSONResponse({"text": text})

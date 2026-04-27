@@ -1,25 +1,15 @@
 version: "3.9"
 networks:
   voiceagent: { driver: bridge }
-volumes:
-  redis-data:
-  model-cache:
 
 services:
-  nginx:
-    image: nginx:1.27-alpine
-    ports: ["80:80", "443:443"]
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./infra/nginx/certs:/etc/nginx/certs:ro
-    depends_on: [api-gateway, livekit]
-    networks: [voiceagent]
-    restart: unless-stopped
+  # NOTE: Nginx is cloud-deployed. See blogs/nginx.md for configuration docs.
 
   redis:
     image: redis:7-alpine
     command: redis-server --requirepass ${REDIS_PASSWORD}
-    volumes: [redis-data:/data]
+    volumes:
+      - /home/cogito/Desktop/Workshop/ai_data/enjoy-agent/redis:/data
     networks: [voiceagent]
     restart: unless-stopped
 
@@ -37,6 +27,7 @@ services:
     environment:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       LIVEKIT_INTERNAL_URL: ws://livekit:7880
+    ports: ["3000:3000"]
     depends_on: [redis, livekit]
     networks: [voiceagent]
     restart: unless-stopped
@@ -61,29 +52,43 @@ services:
       context: services/whisper-api
       dockerfile: Dockerfile.gpu
     env_file: .env
-    volumes: [model-cache:/models]
+    volumes:
+      - /home/cogito/Desktop/Workshop/ai_data/enjoy-agent/models/whisper:/models/whisper
     environment:
       MODEL_PATH: /models/whisper
+      MOCK_GPU: "false"
       CUDA_VISIBLE_DEVICES: "0"
+    ports: ["8001:8001"]
     deploy:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
     networks: [voiceagent]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8001/health"]
+      interval: 30s
+      retries: 3
 
   fish-speech-api:
     build:
       context: services/fish-speech-api
       dockerfile: Dockerfile.gpu
     env_file: .env
-    volumes: [model-cache:/models]
+    volumes:
+      - /home/cogito/Desktop/Workshop/ai_data/enjoy-agent/models/fish-speech:/models/fish-speech
     environment:
       MODEL_PATH: /models/fish-speech
+      MOCK_GPU: "false"
       CUDA_VISIBLE_DEVICES: "0"
+    ports: ["8002:8002"]
     deploy:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
     networks: [voiceagent]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8002/health"]
+      interval: 30s
+      retries: 3

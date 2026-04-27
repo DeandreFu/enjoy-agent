@@ -1,1 +1,53 @@
-# see doc/04-backend.md
+# Production GPU image for whisper-api
+# Requires NVIDIA Container Toolkit and driver >= 525 (CUDA 12.1 compatible)
+FROM nvcr.io/nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+  PYTHONDONTWRITEBYTECODE=1 \
+  PYTHONUNBUFFERED=1
+
+# 切换阿里云 apt 镜像（国内加速）
+RUN sed -i 's|http://archive.ubuntu.com|https://mirrors.aliyun.com|g; s|http://security.ubuntu.com|https://mirrors.aliyun.com|g' /etc/apt/sources.list \
+  && apt-get update && apt-get install -y --no-install-recommends \
+  python3.11 python3.11-dev curl libsndfile1 ffmpeg \
+  && curl -sSL https://bootstrap.pypa.io/get-pip.py | python3.11 \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1 \
+  && update-alternatives --install /usr/bin/pip pip /usr/local/bin/pip 1
+
+# 配置阿里云 PyPI 镜像（国内加速）
+RUN pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/ \
+  && pip config set global.trusted-host mirrors.aliyun.com
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+# Install faster-whisper runtime deps first (large wheels, layer-cache benefit)
+RUN pip install --no-cache-dir \
+  'onnxruntime>=1.14,<2' \
+  'ctranslate2>=4.0,<4.7' \
+  huggingface_hub \
+  tokenizers \
+  'av>=11.0,<13'
+
+# Install faster-whisper (remaining small deps resolved by pip automatically)
+RUN pip install --no-cache-dir faster-whisper==1.0.3
+
+RUN pip install --no-cache-dir \
+  fastapi==0.115.0 \
+  "uvicorn[standard]==0.31.0" \
+  python-multipart==0.0.12 \
+  "numpy==2.1.0" \
+  soundfile==0.12.1
+
+COPY src/ ./src/
+
+# Model weights are mounted at runtime: -v /host/models/whisper:/models/whisper
+ENV MODEL_PATH=/models/whisper
+ENV MOCK_GPU=false
+
+EXPOSE 8001
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8001"]
