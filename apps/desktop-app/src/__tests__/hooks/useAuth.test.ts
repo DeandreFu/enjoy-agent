@@ -126,6 +126,9 @@ describe("useAuth", () => {
       capturedCallback!("SIGNED_IN", { access_token: "tok-abc" });
     });
 
-    expect(mockElectronAPI.storeSet).toHaveBeenCalledWith("authToken", "tok-abc");
+    expect(mockElectronAPI.storeSet).toHaveBeenCalledWith(
+      "authToken",
+      "tok-abc",
+    );
   });
 });

@@ -38,7 +38,9 @@ describe("Dashboard", () => {
 
   it("shows 'Connect' button in idle state", () => {
     render(<Dashboard onNavigate={onNavigate} onSignOut={onSignOut} />);
-    expect(screen.getByRole("button", { name: /connect/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /connect/i }),
+    ).toBeInTheDocument();
   });
 
   it("shows 'Account' dropdown trigger", () => {

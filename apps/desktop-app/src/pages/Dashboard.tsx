@@ -25,9 +25,11 @@ type Props = {
 
 type StatusVariant = "secondary" | "outline" | "default" | "destructive";
 
-function statusBadge(
-  status: "idle" | "connecting" | "connected" | "error",
-): { label: string; variant: StatusVariant; className?: string } {
+function statusBadge(status: "idle" | "connecting" | "connected" | "error"): {
+  label: string;
+  variant: StatusVariant;
+  className?: string;
+} {
   switch (status) {
     case "idle":
       return { label: "Disconnected", variant: "secondary" };
@@ -118,10 +120,7 @@ export default function Dashboard({ onNavigate, onSignOut }: Props) {
           <CardHeader>
             <CardTitle className="flex items-center justify-between text-base">
               Connection
-              <Badge
-                variant={badge.variant}
-                className={badge.className}
-              >
+              <Badge variant={badge.variant} className={badge.className}>
                 {badge.label}
               </Badge>
             </CardTitle>
@@ -143,10 +142,7 @@ export default function Dashboard({ onNavigate, onSignOut }: Props) {
               </Button>
             ) : (
               <div className="flex flex-col gap-2">
-                <Button
-                  onClick={() => onNavigate("voice")}
-                  className="w-full"
-                >
+                <Button onClick={() => onNavigate("voice")} className="w-full">
                   Go to Voice Session
                 </Button>
                 <Button

@@ -13,9 +13,7 @@ vi.mock("@/hooks/useDesktopSession", () => ({
 
 describe("VoiceSession", () => {
   it("passes isActive=true to VoiceOrb when connected", () => {
-    render(
-      <VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />,
-    );
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
     // VoiceOrb renders with aria-label "Listening for voice calls" when active
     expect(
       screen.getByRole("img", { name: "Listening for voice calls" }),
@@ -23,18 +21,14 @@ describe("VoiceSession", () => {
   });
 
   it("shows Disconnect button", () => {
-    render(
-      <VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />,
-    );
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
     expect(
       screen.getByRole("button", { name: /disconnect/i }),
     ).toBeInTheDocument();
   });
 
   it("shows skeleton when no tool entries", () => {
-    render(
-      <VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />,
-    );
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
     expect(screen.getByText("Waiting for tool activity…")).toBeInTheDocument();
   });
 });

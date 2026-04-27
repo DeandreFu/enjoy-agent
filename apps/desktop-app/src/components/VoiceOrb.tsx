@@ -6,11 +6,7 @@ type Props = {
   label?: string;
 };
 
-export function VoiceOrb({
-  isActive,
-  size = 96,
-  label,
-}: Props): JSX.Element {
+export function VoiceOrb({ isActive, size = 96, label }: Props): JSX.Element {
   const ariaLabel = label ?? (isActive ? "Voice active" : "Voice inactive");
   const cx = size / 2;
   const cy = size / 2;

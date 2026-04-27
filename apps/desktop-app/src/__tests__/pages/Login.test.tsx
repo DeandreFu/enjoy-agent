@@ -10,6 +10,8 @@ vi.mock("@/hooks/useAuth", () => ({
     loading: false,
     session: null,
     signOut: vi.fn(),
+    signUp: vi.fn(),
+    verifyOtp: vi.fn(),
   }),
 }));
 
@@ -19,68 +21,66 @@ describe("Login page", () => {
   });
 
   it("renders email, password inputs and sign-in button", () => {
-    render(<Login onSuccess={vi.fn()} />);
+    render(<Login onSuccess={vi.fn()} onSignUp={vi.fn()} />);
 
-    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("邮箱")).toBeInTheDocument();
+    expect(screen.getByLabelText("密码")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /登录/i }),
+    ).toBeInTheDocument();
   });
 
   it("calls signIn with credentials on submit", async () => {
     mockSignIn.mockResolvedValue({ error: null });
     const onSuccess = vi.fn();
 
-    render(<Login onSuccess={onSuccess} />);
+    render(<Login onSuccess={onSuccess} onSignUp={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(screen.getByLabelText("邮箱"), {
       target: { value: "test@example.com" },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText("密码"), {
       target: { value: "secret123" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: /sign in/i }).closest("form")!);
+    fireEvent.submit(
+      screen.getByRole("button", { name: /登录/i }).closest("form")!,
+    );
 
-    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith({
-      email: "test@example.com",
-      password: "secret123",
-    }));
+    await waitFor(() =>
+      expect(mockSignIn).toHaveBeenCalledWith({
+        email: "test@example.com",
+        password: "secret123",
+      }),
+    );
     expect(onSuccess).toHaveBeenCalled();
   });
 
-  it("shows destructive badge on auth error", async () => {
+  it("shows server error on auth failure", async () => {
     mockSignIn.mockResolvedValue({ error: "Invalid credentials" });
 
-    render(<Login onSuccess={vi.fn()} />);
+    render(<Login onSuccess={vi.fn()} onSignUp={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(screen.getByLabelText("邮箱"), {
       target: { value: "bad@example.com" },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
-      target: { value: "wrong" },
+    fireEvent.change(screen.getByLabelText("密码"), {
+      target: { value: "wrongpassword" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: /sign in/i }).closest("form")!);
+    fireEvent.submit(
+      screen.getByRole("button", { name: /登录/i }).closest("form")!,
+    );
 
     await waitFor(() =>
       expect(screen.getByText("Invalid credentials")).toBeInTheDocument(),
     );
   });
-});
 
-// Loading state test uses a separate mock
-describe("Login page — loading state", () => {
-  it("disables submit button while loading", () => {
-    vi.doMock("@/hooks/useAuth", () => ({
-      useAuth: () => ({
-        signIn: vi.fn(),
-        loading: true,
-        session: null,
-        signOut: vi.fn(),
-      }),
-    }));
+  it("calls onSignUp when the sign-up link is clicked", () => {
+    const onSignUp = vi.fn();
+    render(<Login onSuccess={vi.fn()} onSignUp={onSignUp} />);
 
-    render(<Login onSuccess={vi.fn()} />);
-    // Button is disabled when loading is true (checked via snapshot approach)
-    // The mock above won't hot-swap mid-test, so we test the static disabled prop
-    // via the initial mock override in the module
+    fireEvent.click(screen.getByRole("button", { name: /立即注册/i }));
+    expect(onSignUp).toHaveBeenCalled();
   });
 });
+

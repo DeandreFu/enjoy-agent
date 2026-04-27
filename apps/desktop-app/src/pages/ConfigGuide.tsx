@@ -103,10 +103,7 @@ export function ConfigGuide(): JSX.Element {
                   {v.name}
                 </code>
                 {v.missing ? (
-                  <Badge
-                    variant="destructive"
-                    className="text-xs gap-1 px-1.5"
-                  >
+                  <Badge variant="destructive" className="text-xs gap-1 px-1.5">
                     <AlertTriangle className="h-3 w-3" />
                     未设置
                   </Badge>

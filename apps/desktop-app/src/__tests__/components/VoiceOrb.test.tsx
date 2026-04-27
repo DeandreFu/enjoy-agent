@@ -5,12 +5,16 @@ import { VoiceOrb } from "../../components/VoiceOrb";
 describe("VoiceOrb", () => {
   it("renders with aria-label 'Voice active' when isActive=true", () => {
     render(<VoiceOrb isActive={true} />);
-    expect(screen.getByRole("img", { name: "Voice active" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Voice active" }),
+    ).toBeInTheDocument();
   });
 
   it("renders with aria-label 'Voice inactive' when isActive=false", () => {
     render(<VoiceOrb isActive={false} />);
-    expect(screen.getByRole("img", { name: "Voice inactive" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Voice inactive" }),
+    ).toBeInTheDocument();
   });
 
   it("applies animate-ping class to outer ring when isActive=true", () => {
@@ -30,7 +34,9 @@ describe("VoiceOrb", () => {
 
   it("accepts a custom aria-label via label prop", () => {
     render(<VoiceOrb isActive={false} label="Custom orb label" />);
-    expect(screen.getByRole("img", { name: "Custom orb label" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Custom orb label" }),
+    ).toBeInTheDocument();
   });
 
   it("scales with custom size prop", () => {

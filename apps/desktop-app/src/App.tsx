@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import VerifyOtp from "./pages/VerifyOtp";
 import Dashboard from "./pages/Dashboard";
 import IncomingCall from "./pages/IncomingCall";
 import { VoiceSession } from "./pages/VoiceSession";
@@ -11,14 +13,15 @@ import "./App.css";
 
 const queryClient = new QueryClient();
 
-export type Page = "login" | "dashboard" | "voice" | "incoming-call";
+export type Page = "login" | "signup" | "verify-otp" | "dashboard" | "voice" | "incoming-call";
 
 /** Returns true when all critical env vars are present and non-placeholder. */
 function isConfigured(): boolean {
   const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
   const key = import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined;
   if (!url || !key) return false;
-  if (url.includes("your-supabase") || url === "http://localhost:54321") return false;
+  if (url.includes("your-supabase") || url === "http://localhost:54321")
+    return false;
   if (key === "placeholder") return false;
   return true;
 }
@@ -26,6 +29,7 @@ function isConfigured(): boolean {
 function AppContent() {
   const [page, setPage] = useState<Page>("login");
   const [initialised, setInitialised] = useState(false);
+  const [signupEmail, setSignupEmail] = useState("");
   const { incomingCall, accept, reject } = useBridgeIncoming();
 
   // Task 3.2: On mount check stored auth token to decide initial page
@@ -63,14 +67,30 @@ function AppContent() {
     <div className="app h-screen bg-background text-foreground">
       {/* Task 3.3: pass onSuccess to Login */}
       {page === "login" && (
-        <Login onSuccess={() => setPage("dashboard")} />
+        <Login
+          onSuccess={() => setPage("dashboard")}
+          onSignUp={() => setPage("signup")}
+        />
+      )}
+      {page === "signup" && (
+        <Signup
+          onSuccess={(email) => {
+            setSignupEmail(email);
+            setPage("verify-otp");
+          }}
+          onBack={() => setPage("login")}
+        />
+      )}
+      {page === "verify-otp" && (
+        <VerifyOtp
+          email={signupEmail}
+          onSuccess={() => setPage("dashboard")}
+          onBack={() => setPage("signup")}
+        />
       )}
       {/* Task 3.4: pass onSignOut down to child pages */}
       {page === "dashboard" && (
-        <Dashboard
-          onNavigate={setPage}
-          onSignOut={() => setPage("login")}
-        />
+        <Dashboard onNavigate={setPage} onSignOut={() => setPage("login")} />
       )}
       {page === "voice" && (
         <VoiceSession
@@ -86,10 +106,7 @@ function AppContent() {
         />
       )}
       {page === "incoming-call" && !incomingCall && (
-        <Dashboard
-          onNavigate={setPage}
-          onSignOut={() => setPage("login")}
-        />
+        <Dashboard onNavigate={setPage} onSignOut={() => setPage("login")} />
       )}
     </div>
   );

@@ -1,99 +1,174 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useForm } from "@tanstack/react-form";
+import * as z from "zod";
+import { Loader2, BotMessageSquareIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { cn } from "@/lib/utils";
+
+const loginSchema = z.object({
+  email: z.string().email("请输入有效的邮箱地址"),
+  password: z.string().min(8, "密码至少需要 8 位"),
+});
 
 type Props = {
   onSuccess: () => void;
+  onSignUp: () => void;
 };
 
-export default function Login({ onSuccess }: Props) {
-  const { signIn, loading } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>,
-  ): Promise<void> => {
-    e.preventDefault();
-    setError(null);
-    const { error: authError } = await signIn({ email, password });
-    if (authError) {
-      setError(authError);
-    } else {
-      onSuccess();
+function toFieldErrors(
+  errors: Array<unknown>,
+): Array<{ message?: string }> {
+  return errors.flatMap((e): Array<{ message?: string }> => {
+    if (e === null || e === undefined || e === false) return [];
+    if (typeof e === "string") return [{ message: e }];
+    if (typeof e === "object" && "message" in (e as object)) {
+      const obj = e as Record<string, unknown>;
+      return [
+        {
+          message:
+            typeof obj["message"] === "string"
+              ? obj["message"]
+              : String(obj["message"]),
+        },
+      ];
     }
-  };
+    return [{ message: String(e) }];
+  });
+}
+
+export default function Login({ onSuccess, onSignUp }: Props) {
+  const { signIn } = useAuth();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const form = useForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onSubmit: loginSchema },
+    onSubmit: async ({ value }) => {
+      setServerError(null);
+      const { error } = await signIn(value);
+      if (error) {
+        setServerError(error);
+      } else {
+        onSuccess();
+      }
+    },
+  });
 
   return (
     <div className="flex h-screen items-center justify-center bg-background">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-center text-xl">
-            Sign in to VoiceAgent
-          </CardTitle>
-        </CardHeader>
-
-        <form onSubmit={(e) => void handleSubmit(e)}>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
-              />
+      <div className={cn("flex w-full max-w-sm flex-col gap-6 px-4")}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void form.handleSubmit();
+          }}
+          noValidate
+        >
+          <FieldGroup>
+            {/* Header */}
+            <div className="flex flex-col items-center gap-2 text-center">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <BotMessageSquareIcon className="size-6" />
+              </div>
+              <h1 className="text-xl font-bold">欢迎使用 VoiceAgent</h1>
+              <FieldDescription>
+                还没有账号？{" "}
+                <button
+                  type="button"
+                  onClick={onSignUp}
+                  className="underline underline-offset-4 hover:text-primary"
+                >
+                  立即注册
+                </button>
+              </FieldDescription>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
-              />
-            </div>
-
-            {error && (
-              <Badge variant="destructive" className="justify-center py-1.5">
-                {error}
-              </Badge>
+            {/* Server error */}
+            {serverError && (
+              <p className="text-center text-sm text-destructive">
+                {serverError}
+              </p>
             )}
-          </CardContent>
 
-          <CardFooter>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in…
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </Button>
-          </CardFooter>
+            {/* Email field */}
+            <form.Field name="email">
+              {(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid;
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor={field.name}>邮箱</FieldLabel>
+                    <Input
+                      id={field.name}
+                      name={field.name}
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      aria-invalid={isInvalid}
+                    />
+                    {isInvalid && (
+                      <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+                    )}
+                  </Field>
+                );
+              }}
+            </form.Field>
+
+            {/* Password field */}
+            <form.Field name="password">
+              {(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid;
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor={field.name}>密码</FieldLabel>
+                    <Input
+                      id={field.name}
+                      name={field.name}
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      aria-invalid={isInvalid}
+                    />
+                    {isInvalid && (
+                      <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+                    )}
+                  </Field>
+                );
+              }}
+            </form.Field>
+
+            {/* Submit button */}
+            <Field>
+              <form.Subscribe selector={(state) => [state.isSubmitting] as const}>
+                {([isSubmitting]) => (
+                  <Button type="submit" className="w-full" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : null}
+                    登录
+                  </Button>
+                )}
+              </form.Subscribe>
+            </Field>
+          </FieldGroup>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "@voiceagent/desktop",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,7 +23,9 @@
     "@base-ui/react": "^1.4.1",
     "@fontsource-variable/geist": "^5.2.8",
     "@supabase/supabase-js": "^2.46.0",
+    "@tanstack/react-form": "^1.29.1",
     "@tanstack/react-query": "^5.60.0",
+    "@tanstack/zod-form-adapter": "^0.42.1",
     "@voiceagent/shared-types": "workspace:*",
     "@voiceagent/voice-protocol": "workspace:*",
     "better-sqlite3": "^9.6.0",
