@@ -48,7 +48,11 @@ describe("buildRoiMetrics", () => {
       firstFailingSource: "fish-speech-api",
       unmatchedErrorCount: 1,
       matchedCookbookCount: 1,
-      iteration: { runId: "run-1", scenario: "desktop-list-files-voice", attempt: 2 },
+      iteration: {
+        runId: "run-1",
+        scenario: "desktop-list-files-voice",
+        attempt: 2,
+      },
     });
   });
 });

@@ -80,14 +80,17 @@ The agent worker logs a VAD warning when no voice-activity detector is
 attached. Without VAD the agent will not endpoint user turns correctly.
 
 ---
+
 id: tts-list-response-stall
 symptom_jq: '((.payload.text // .payload.message // "") | test("TTS stream stalled after producing audio|multi-segment|digit-heavy|numbered list|list-shaped")) or ((.event // "") == "agent.tts.stalled") or ((.event // "") == "fish-speech-api.tts.stall")'
 sources:
-  - agent
-  - fish-speech-api
-likely_cause: Long, list-shaped, or digit-heavy spoken output after a desktop tool call can make Fish Speech stall before useful playback.
-fix_pattern: Shape desktop tool results at the tool boundary into a short speech-ready summary before TTS; for file lists, speak the total count and at most five representative names instead of a numbered list.
-verified_in_run: null
+
+- agent
+- fish-speech-api
+  likely_cause: Long, list-shaped, or digit-heavy spoken output after a desktop tool call can make Fish Speech stall before useful playback.
+  fix_pattern: Shape desktop tool results at the tool boundary into a short speech-ready summary before TTS; for file lists, speak the total count and at most five representative names instead of a numbered list.
+  verified_in_run: null
+
 ---
 
 Desktop tool calls can return useful structured data that is hostile to TTS

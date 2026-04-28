@@ -20,9 +20,18 @@ beforeEach(() => {
   fs.writeFileSync(path.join(tmpRoot, "package.json"), "{}");
   fs.writeFileSync(path.join(tmpRoot, "pnpm-lock.yaml"), "lock");
   fs.writeFileSync(path.join(tmpRoot, "docker-compose.yml"), "services: {}");
-  fs.writeFileSync(path.join(tmpRoot, "scripts", "debug", "doctor.ts"), "doctor");
-  fs.writeFileSync(path.join(tmpRoot, "scripts", "debug", "doctor-checks.ts"), "checks");
-  fs.writeFileSync(path.join(tmpRoot, "scripts", "debug", "doctor-state.ts"), "state");
+  fs.writeFileSync(
+    path.join(tmpRoot, "scripts", "debug", "doctor.ts"),
+    "doctor",
+  );
+  fs.writeFileSync(
+    path.join(tmpRoot, "scripts", "debug", "doctor-checks.ts"),
+    "checks",
+  );
+  fs.writeFileSync(
+    path.join(tmpRoot, "scripts", "debug", "doctor-state.ts"),
+    "state",
+  );
 });
 
 afterEach(() => {
@@ -52,7 +61,9 @@ describe("doctorModeCovers", () => {
 
 describe("doctor state cache", () => {
   it("writes and reads the latest successful doctor state", () => {
-    const state = buildDoctorState(tmpRoot, "full", [{ name: "docker-daemon", ok: true }]);
+    const state = buildDoctorState(tmpRoot, "full", [
+      { name: "docker-daemon", ok: true },
+    ]);
 
     writeDoctorState(tmpRoot, state);
 
@@ -98,9 +109,14 @@ describe("doctor state cache", () => {
   });
 
   it("invalidates state when hashed inputs change", () => {
-    const state = buildDoctorState(tmpRoot, "full", [{ name: "docker-daemon", ok: true }]);
+    const state = buildDoctorState(tmpRoot, "full", [
+      { name: "docker-daemon", ok: true },
+    ]);
     writeDoctorState(tmpRoot, state);
-    fs.writeFileSync(path.join(tmpRoot, "docker-compose.yml"), "services:\n  livekit: {}");
+    fs.writeFileSync(
+      path.join(tmpRoot, "docker-compose.yml"),
+      "services:\n  livekit: {}",
+    );
 
     const result = evaluateDoctorCache(tmpRoot, "quick");
 

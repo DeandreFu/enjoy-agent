@@ -70,13 +70,13 @@ clean run reproduces+resolves the issue).
 
 ## Commands
 
-| Command             | Purpose                                                  |
-| ------------------- | -------------------------------------------------------- |
+| Command             | Purpose                                                       |
+| ------------------- | ------------------------------------------------------------- |
 | `pnpm debug:doctor` | Full synchronous preflight (Docker, LiveKit, GPU, ports, env) |
-| `pnpm debug:e2e`    | Full Playwright Electron E2E with NDJSON capture         |
-| `pnpm debug:repro`  | Re-run a specific scenario by name and write `report.json` |
-| `pnpm debug:bisect` | `git bisect run pnpm debug:e2e` between two refs         |
-| `pnpm debug:clean`  | Prune `.debug/` directories older than 7 days            |
+| `pnpm debug:e2e`    | Full Playwright Electron E2E with NDJSON capture              |
+| `pnpm debug:repro`  | Re-run a specific scenario by name and write `report.json`    |
+| `pnpm debug:bisect` | `git bisect run pnpm debug:e2e` between two refs              |
+| `pnpm debug:clean`  | Prune `.debug/` directories older than 7 days                 |
 
 ## Hard rules
 

@@ -3,7 +3,10 @@ import readline from "node:readline";
 import { createSink } from "./ndjson-sink.js";
 import type { LogLine, LogLevel, LogSource } from "./log-schema.js";
 
-export const MODEL_SERVICE_SOURCES = ["whisper-api", "fish-speech-api"] as const;
+export const MODEL_SERVICE_SOURCES = [
+  "whisper-api",
+  "fish-speech-api",
+] as const;
 export type ModelServiceSource = (typeof MODEL_SERVICE_SOURCES)[number];
 
 export type CollectDockerLogsOptions = {
@@ -15,7 +18,11 @@ export type CollectDockerLogsOptions = {
 
 function inferLevel(raw: string): LogLevel {
   const lower = raw.toLowerCase();
-  if (lower.includes("error") || lower.includes("exception") || lower.includes("traceback")) {
+  if (
+    lower.includes("error") ||
+    lower.includes("exception") ||
+    lower.includes("traceback")
+  ) {
     return "error";
   }
   if (lower.includes("warn")) return "warn";
@@ -30,9 +37,13 @@ export function normaliseDockerLogLine(
 ): LogLine {
   try {
     const obj = JSON.parse(raw) as Record<string, unknown>;
-    const rawLevel = String(obj["level"] ?? obj["severity"] ?? "info").toLowerCase();
+    const rawLevel = String(
+      obj["level"] ?? obj["severity"] ?? "info",
+    ).toLowerCase();
     const level: LogLevel =
-      rawLevel === "debug" || rawLevel === "warn" || rawLevel === "error" ? rawLevel : "info";
+      rawLevel === "debug" || rawLevel === "warn" || rawLevel === "error"
+        ? rawLevel
+        : "info";
     return {
       ts: String(obj["ts"] ?? obj["time"] ?? new Date().toISOString()),
       level,
@@ -53,7 +64,9 @@ export function normaliseDockerLogLine(
   }
 }
 
-export function collectDockerServiceLogs(options: CollectDockerLogsOptions): ChildProcess {
+export function collectDockerServiceLogs(
+  options: CollectDockerLogsOptions,
+): ChildProcess {
   const sink = createSink({
     runId: options.runId,
     source: options.source,
@@ -61,7 +74,15 @@ export function collectDockerServiceLogs(options: CollectDockerLogsOptions): Chi
   });
   const proc = spawn(
     "docker",
-    ["compose", "logs", "-f", "--no-log-prefix", "--tail", "0", options.serviceName],
+    [
+      "compose",
+      "logs",
+      "-f",
+      "--no-log-prefix",
+      "--tail",
+      "0",
+      options.serviceName,
+    ],
     { cwd: options.repoRoot, stdio: ["ignore", "pipe", "pipe"] },
   );
 

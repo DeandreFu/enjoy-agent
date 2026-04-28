@@ -318,7 +318,9 @@ export async function checkSupabase(): Promise<CheckResult> {
   }
 }
 
-export async function runChecks(mode: DoctorMode = "full"): Promise<CheckResult[]> {
+export async function runChecks(
+  mode: DoctorMode = "full",
+): Promise<CheckResult[]> {
   const root = findRepoRoot();
   loadRootEnv(root);
   const results: CheckResult[] = [];

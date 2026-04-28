@@ -34,18 +34,18 @@ Files written to `.debug/logs/<runId>/<source>.ndjson`. Reports in
 
 ### `harness.*` (run orchestration)
 
-| event                   | level | payload                                                                                                   |
-| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
-| `harness.run.start`     | info  | `{ runId, scenario?: string }`                                                                            |
+| event                   | level | payload                                                                                                                      |
+| ----------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `harness.run.start`     | info  | `{ runId, scenario?: string }`                                                                                               |
 | `harness.run.summary`   | info  | `{ runId, status: "pass" \| "fail", failedAt: string \| null, reportPath, matchedCookbookIds: string[], scenario?: string }` |
-| `harness.clean.removed` | info  | `{ runId, ageDays }`                                                                                      |
-| `harness.clean.summary` | info  | `{ removed: number }`                                                                                     |
+| `harness.clean.removed` | info  | `{ runId, ageDays }`                                                                                                         |
+| `harness.clean.summary` | info  | `{ removed: number }`                                                                                                        |
 
 ### `doctor.*` (preflight checks)
 
-| event            | level       | payload                                |
-| ---------------- | ----------- | -------------------------------------- |
-| `doctor.check`   | info\|error | `{ name, ok: boolean, hint?: string }` |
+| event            | level       | payload                                                         |
+| ---------------- | ----------- | --------------------------------------------------------------- |
+| `doctor.check`   | info\|error | `{ name, ok: boolean, hint?: string }`                          |
 | `doctor.summary` | info        | `{ mode: "full" \| "voice" \| "quick", passed, failed, total }` |
 
 `name` is one of: `docker-daemon`, `livekit-container`, `livekit-node-ip`,
@@ -93,8 +93,8 @@ Same Pino bridge, written when `DEBUG_RUN_ID` is set. Common events:
 Produced by [scripts/debug/collect-livekit-logs.ts](../../scripts/debug/collect-livekit-logs.ts)
 which tails `docker logs enjoy-agent-livekit-1` and normalises each line.
 
-| event          | level             | payload                              |
-| -------------- | ----------------- | ------------------------------------ |
+| event          | level             | payload                               |
+| -------------- | ----------------- | ------------------------------------- |
 | `livekit.line` | info\|warn\|error | `{ text }` — original docker log line |
 
 ### `whisper-api.*` and `fish-speech-api.*`

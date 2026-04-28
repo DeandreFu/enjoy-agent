@@ -11,15 +11,14 @@ parses, and matches entries against NDJSON runs via
 ```yaml
 ---
 id: kebab-case-unique-id
-symptom_jq: 'a jq filter expression that returns truthy on a matching line'
+symptom_jq: "a jq filter expression that returns truthy on a matching line"
 sources:
-  - renderer        # one of main|renderer|agent|api-gateway|livekit|whisper-api|fish-speech-api|doctor|harness|chromium
+  - renderer # one of main|renderer|agent|api-gateway|livekit|whisper-api|fish-speech-api|doctor|harness|chromium
 likely_cause: One-sentence diagnosis
 fix_pattern: Concrete fix; cite files and pinned versions
-verified_in_run: null              # or a ULID once a run reproduces+resolves
-expected: false                    # optional; if true, scan-errors WHITELISTS matches
+verified_in_run: null # or a ULID once a run reproduces+resolves
+expected: false # optional; if true, scan-errors WHITELISTS matches
 ---
-
 Body prose: any background, links, or code snippets.
 ```
 
@@ -56,7 +55,7 @@ When the AI coding agent fixes a new bug it has not seen before, it MUST:
 2. Express that line as a `jq` filter as tight as possible (event name +
    payload substring is usually enough).
 3. Call `appendNewEntry({ id, symptom_jq, sources, likely_cause,
-   fix_pattern, verified_in_run: <runId-of-the-run-that-reproduced> })`.
+fix_pattern, verified_in_run: <runId-of-the-run-that-reproduced> })`.
 
 This keeps the cookbook a living artefact that improves the matcher's hit
 rate over time.

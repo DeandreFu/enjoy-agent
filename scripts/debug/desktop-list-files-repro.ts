@@ -31,7 +31,10 @@ const FIXTURE_FILES: FixtureFile[] = [
 ];
 
 export function buildSpeechReadyFileListSummary(files: FixtureFile[]): string {
-  const examples = files.slice(0, 5).map((file) => file.name).join("、");
+  const examples = files
+    .slice(0, 5)
+    .map((file) => file.name)
+    .join("、");
   return `桌面共有 ${files.length} 个项目，主要包括 ${examples}。我只读这些代表名称，不逐项念完整列表。`;
 }
 
@@ -63,7 +66,9 @@ export async function runDesktopListFilesVoiceRepro(
 ): Promise<DesktopListFilesEvidence> {
   const speechText = buildSpeechReadyFileListSummary(FIXTURE_FILES);
   if (!isSpeechReadyFileListSummary(speechText)) {
-    throw new Error("desktop-list-files-voice produced list-shaped speech text");
+    throw new Error(
+      "desktop-list-files-voice produced list-shaped speech text",
+    );
   }
 
   await writeLine(runId, "agent", repoRoot, {

@@ -9,7 +9,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { ulid } from "ulid";
 import { findRepoRoot, resolveRunPaths } from "./paths.js";
-import { ensureDoctorPreflight, type DoctorPreflightResult } from "./doctor-state.js";
+import {
+  ensureDoctorPreflight,
+  type DoctorPreflightResult,
+} from "./doctor-state.js";
 import { createSink } from "./ndjson-sink.js";
 import type { LogLine } from "./log-schema.js";
 import { matchAgainstRun } from "./cookbook.js";
@@ -29,7 +32,10 @@ async function runStep<T>(
   const start = Date.now();
   try {
     const value = await fn();
-    return { result: { name, passed: true, durationMs: Date.now() - start, logs: [] }, value };
+    return {
+      result: { name, passed: true, durationMs: Date.now() - start, logs: [] },
+      value,
+    };
   } catch (err) {
     return {
       result: {
@@ -58,12 +64,21 @@ async function main(): Promise<void> {
   fs.mkdirSync(paths.runDir, { recursive: true });
   const sink = createSink({ runId, source: "harness", root: `${root}/.debug` });
   const log = (line: Omit<LogLine, "ts" | "source" | "runId">): void => {
-    const full: LogLine = { ts: new Date().toISOString(), source: "harness", runId, ...line };
+    const full: LogLine = {
+      ts: new Date().toISOString(),
+      source: "harness",
+      runId,
+      ...line,
+    };
     sink.write(full);
     process.stdout.write(`${JSON.stringify(full)}\n`);
   };
 
-  log({ level: "info", event: "harness.run.start", payload: { runId, scenario } });
+  log({
+    level: "info",
+    event: "harness.run.start",
+    payload: { runId, scenario },
+  });
 
   const steps: StepResult[] = [];
   let failedAt: string | null = null;
@@ -118,7 +133,10 @@ async function main(): Promise<void> {
   if (!failedAt) {
     const scan = await runStep("log-scan", async () => {
       errorHits = await scanErrorsForRun(runId, root);
-      if (errorHits.length > 0) throw new Error(`Found ${errorHits.length} unwhitelisted error log(s).`);
+      if (errorHits.length > 0)
+        throw new Error(
+          `Found ${errorHits.length} unwhitelisted error log(s).`,
+        );
       return null;
     });
     steps.push(scan.result);
@@ -158,7 +176,14 @@ async function main(): Promise<void> {
   log({
     level: status === "pass" ? "info" : "error",
     event: "harness.run.summary",
-    payload: { runId, status, failedAt, reportPath: paths.reportPath, matchedCookbookIds, scenario },
+    payload: {
+      runId,
+      status,
+      failedAt,
+      reportPath: paths.reportPath,
+      matchedCookbookIds,
+      scenario,
+    },
   });
   await sink.close();
   process.exit(status === "pass" ? 0 : 1);

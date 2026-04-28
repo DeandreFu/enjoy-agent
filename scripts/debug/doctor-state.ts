@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import type { CheckResult } from "./doctor-checks.js";
 
-export const DOCTOR_COMMAND_VERSION = "2026-04-28.optimize-ai-debug-harness-roi";
+export const DOCTOR_COMMAND_VERSION =
+  "2026-04-28.optimize-ai-debug-harness-roi";
 export const DEFAULT_DOCTOR_FRESHNESS_MS = 30 * 60 * 1000;
 
 export const DoctorModeSchema = z.enum(["full", "voice", "quick"]);
@@ -71,9 +72,13 @@ export function parseDoctorMode(args: string[]): DoctorMode {
   return DoctorModeSchema.parse(rawMode ?? "full");
 }
 
-export function doctorModeCovers(cachedMode: DoctorMode, requestedMode: DoctorMode): boolean {
+export function doctorModeCovers(
+  cachedMode: DoctorMode,
+  requestedMode: DoctorMode,
+): boolean {
   if (cachedMode === "full") return true;
-  if (cachedMode === "voice") return requestedMode === "voice" || requestedMode === "quick";
+  if (cachedMode === "voice")
+    return requestedMode === "voice" || requestedMode === "quick";
   return requestedMode === "quick";
 }
 
@@ -131,7 +136,8 @@ export function evaluateDoctorCache(
   freshnessMs = DEFAULT_DOCTOR_FRESHNESS_MS,
 ): DoctorCacheEvaluation {
   const file = getDoctorStatePath(repoRoot);
-  if (!fs.existsSync(file)) return { status: "missing", reusable: false, state: null };
+  if (!fs.existsSync(file))
+    return { status: "missing", reusable: false, state: null };
 
   let state: DoctorState;
   try {

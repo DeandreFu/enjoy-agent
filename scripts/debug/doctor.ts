@@ -17,7 +17,11 @@ import { runChecks } from "./doctor-checks.js";
 import { createSink } from "./ndjson-sink.js";
 import { findRepoRoot } from "./paths.js";
 import type { LogLine } from "./log-schema.js";
-import { buildDoctorState, parseDoctorMode, writeDoctorState } from "./doctor-state.js";
+import {
+  buildDoctorState,
+  parseDoctorMode,
+  writeDoctorState,
+} from "./doctor-state.js";
 
 async function main(): Promise<void> {
   const runId = process.env["DEBUG_RUN_ID"] ?? ulid();

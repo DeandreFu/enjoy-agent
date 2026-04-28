@@ -14,8 +14,14 @@ import { findRepoRoot, resolveRunPaths } from "./paths.js";
 import { matchAgainstRun } from "./cookbook.js";
 import { scanErrorsForRun } from "./scan-errors.js";
 import type { LogLine } from "./log-schema.js";
-import { ensureDoctorPreflight, type DoctorPreflightResult } from "./doctor-state.js";
-import { collectDockerServiceLogs, stopCollectors } from "./model-service-logs.js";
+import {
+  ensureDoctorPreflight,
+  type DoctorPreflightResult,
+} from "./doctor-state.js";
+import {
+  collectDockerServiceLogs,
+  stopCollectors,
+} from "./model-service-logs.js";
 import { buildRoiMetrics, type StepResult } from "./report.js";
 
 async function runStep<T>(
@@ -74,9 +80,24 @@ async function main(): Promise<void> {
 
   log({ level: "info", event: "harness.run.start", payload: { runId } });
   const collectors = [
-    collectDockerServiceLogs({ runId, repoRoot: root, source: "livekit", serviceName: "livekit" }),
-    collectDockerServiceLogs({ runId, repoRoot: root, source: "whisper-api", serviceName: "whisper-api" }),
-    collectDockerServiceLogs({ runId, repoRoot: root, source: "fish-speech-api", serviceName: "fish-speech-api" }),
+    collectDockerServiceLogs({
+      runId,
+      repoRoot: root,
+      source: "livekit",
+      serviceName: "livekit",
+    }),
+    collectDockerServiceLogs({
+      runId,
+      repoRoot: root,
+      source: "whisper-api",
+      serviceName: "whisper-api",
+    }),
+    collectDockerServiceLogs({
+      runId,
+      repoRoot: root,
+      source: "fish-speech-api",
+      serviceName: "fish-speech-api",
+    }),
   ];
 
   const steps: StepResult[] = [];
@@ -129,7 +150,9 @@ async function main(): Promise<void> {
     const scan = await runStep("log-scan", async () => {
       errorHits = await scanErrorsForRun(runId, root);
       if (errorHits.length > 0) {
-        throw new Error(`Found ${errorHits.length} unwhitelisted error log(s).`);
+        throw new Error(
+          `Found ${errorHits.length} unwhitelisted error log(s).`,
+        );
       }
       return null;
     });
