@@ -1,5 +1,6 @@
 import { voice, llm } from "@livekit/agents";
 import type { JobContext } from "@livekit/agents";
+import type * as silero from "@livekit/agents-plugin-silero";
 import { ROOM_PREFIX } from "@voiceagent/shared-types";
 import { createSessionConfig } from "./session.js";
 import { BridgeProcessor } from "./bridge.js";
@@ -50,7 +51,10 @@ export async function runAgentSession(ctx: JobContext): Promise<void> {
     ...(tools ? { tools } : {}),
   });
 
-  const session = new voice.AgentSession({});
+  const vad = (ctx.proc.userData as Record<string, unknown>)["vad"] as
+    | silero.VAD
+    | undefined;
+  const session = new voice.AgentSession(vad ? { vad } : {});
   // ctx.room is already @livekit/rtc-node Room — cast to satisfy the type checker
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await session.start({ agent, room: ctx.room as any });
