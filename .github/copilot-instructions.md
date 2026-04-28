@@ -3,6 +3,7 @@
 TypeScript monorepo: React Native + Electron clients → Node.js AI agent via LiveKit WebRTC.
 Self-hosted STT (faster-whisper) + TTS (Fish Speech) on Ubuntu / RTX 3060.
 Key docs: `doc/01-architecture.md`, `doc/04-backend.md`, `doc/10-supabase.md` (overrides auth/DB).
+Tooling: AI debug harness at `scripts/debug/` — see `.github/skills/ai-debug-harness/SKILL.md` and `blogs/ai-coding-agent-debug-system/README.md`.
 
 ## TypeScript
 
@@ -15,7 +16,7 @@ Key docs: `doc/01-architecture.md`, `doc/04-backend.md`, `doc/10-supabase.md` (o
 ## Testing (TDD)
 
 - Write the test file **before** implementing any module.
-- Tests live in `src/__tests__/` co-located with source. Use `describe` + `it`, `vi.mock()`.
+- Tests live in `<package>/src/__tests__/` (or `<package>/__tests__/` for non-`src` packages such as `scripts/debug/`). Use `describe` + `it`, `vi.mock()`.
 - Every exported function must have at least one test.
 
 ## Backend — Fastify 5
@@ -54,31 +55,16 @@ Key docs: `doc/01-architecture.md`, `doc/04-backend.md`, `doc/10-supabase.md` (o
 - `fish-speech-api` → `POST /v1/audio/speech` matching OpenAI TTS format.
 - Both enable `baseURL` override in `@livekit/agents-plugin-openai`.
 
-## Git
+## Git & Change Management
 
-Conventional commits: `type(scope): description`
-Types: `feat` `fix` `test` `docs` `refactor` `chore` — one logical change per commit.
+- Conventional commits: `type(scope): description`. Types: `feat` `fix` `test` `docs` `refactor` `chore` — one logical change per commit.
+- Non-trivial changes go through OpenSpec (`openspec/changes/<name>/`); apply via the `openspec-apply-change` skill, archive via `openspec archive` only after all tasks are checked.
 
-## Pinned Versions
+## Versions
 
-```
-@livekit/agents               ^1.0.0
-@livekit/agents-plugin-openai ^1.0.0
-@livekit/agents-plugin-silero ^1.0.0
-livekit-client                ^2.5.0
-livekit-server-sdk            ^2.7.0
-@livekit/react-native         ^2.4.0
-@supabase/supabase-js         ^2.46.0
-fastify                       ^5.1.0
-zod                           ^3.23.0
-vitest                        ^2.1.0
-expo                          ~52.0.0
-react-native                  0.76.3
-electron                      ^33.2.0
-electron-vite                 ^2.3.0
-turbo                         ^2.3.0
-typescript                    ^5.6.0
-```
+- `package.json` files are the single source of truth for dependency versions.
+- Do not bump major versions of pinned core deps (`@livekit/agents*`, `livekit-client`, `livekit-server-sdk`, `@livekit/react-native`, `@supabase/supabase-js`, `fastify`, `zod`, `electron`, `expo`, `react-native`, `turbo`, `typescript`, `vitest`) without an OpenSpec proposal.
+- Node `>= 20`, pnpm `>= 9` (see root `package.json` `engines`).
 
 ## Out of Scope
 

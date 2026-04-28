@@ -413,6 +413,33 @@ Full list: [doc/03-environment.md](doc/03-environment.md).
 
 ---
 
+### Debugging
+
+VoiceAgent ships with an AI-driven debug harness designed to be operated by
+either a developer or a coding agent. It captures NDJSON logs from every
+process, runs the canonical voice-chat scenario under Playwright Electron
+with fake media, and matches symptoms against a YAML cookbook of known
+causes.
+
+| Command              | Purpose                                                  |
+| -------------------- | -------------------------------------------------------- |
+| `pnpm debug:doctor`  | Synchronous preflight (Docker, LiveKit, GPU, ports, env) |
+| `pnpm debug:e2e`     | Full Playwright Electron E2E with NDJSON capture         |
+| `pnpm debug:repro`   | Re-run a specific scenario by name                       |
+| `pnpm debug:bisect`  | `git bisect run pnpm debug:e2e` between two refs         |
+| `pnpm debug:clean`   | Prune `.debug/` directories older than 7 days            |
+
+Read the design overview at
+[blogs/ai-coding-agent-debug-system/README.md](blogs/ai-coding-agent-debug-system/README.md),
+the NDJSON schema at
+[blogs/ai-coding-agent-debug-system/ndjson-schema.md](blogs/ai-coding-agent-debug-system/ndjson-schema.md),
+and the cookbook at
+[docs/debug/cookbook.md](docs/debug/cookbook.md). The companion AI skill
+lives at
+[`.github/skills/ai-debug-harness/SKILL.md`](.github/skills/ai-debug-harness/SKILL.md).
+
+---
+
 ### Roadmap
 
 #### Near-term (next 3–6 months)
