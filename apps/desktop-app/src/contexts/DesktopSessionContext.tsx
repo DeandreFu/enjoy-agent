@@ -63,6 +63,14 @@ export function DesktopSessionProvider({
         const room = new Room({
           adaptiveStream: false,
           dynacast: false,
+          // Electron's bundled Chromium rejects the SDP Opus+RED combo livekit-client
+          // emits by default ("BUNDLE codec collision for payload_type=111"), which
+          // prevents the publisher transport from finishing negotiation and blocks the
+          // microphone permission prompt. Disabling RED keeps Opus alone on PT 111.
+          publishDefaults: {
+            red: false,
+            dtx: true,
+          },
         });
         roomRef.current = room;
 
