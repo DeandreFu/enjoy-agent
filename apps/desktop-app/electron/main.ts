@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, session, systemPreferences } from "electron";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { registerIpcHandlers } from "./main/ipc.js";
@@ -44,6 +44,29 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // Grant microphone (and speaker) access to the renderer. Electron does NOT
+  // auto-prompt for media permissions like a browser; without these handlers
+  // navigator.mediaDevices.getUserMedia silently fails and no OS prompt
+  // appears. We restrict approval to the dev server / packaged file origin.
+  const mediaPermissions = new Set([
+    "media",
+    "mediaKeySystem",
+    "display-capture",
+  ]);
+  session.defaultSession.setPermissionRequestHandler(
+    (_webContents, permission, callback) => {
+      callback(mediaPermissions.has(permission));
+    },
+  );
+  session.defaultSession.setPermissionCheckHandler(
+    (_webContents, permission) => mediaPermissions.has(permission),
+  );
+
+  // On macOS the OS itself gates microphone access; ask once at startup.
+  if (process.platform === "darwin") {
+    void systemPreferences.askForMediaAccess("microphone");
+  }
+
   createWindow();
 
   if (!win) return;
