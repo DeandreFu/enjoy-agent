@@ -1,4 +1,5 @@
 import { BrowserWindow } from "electron";
+import os from "os";
 import { IPC } from "@voiceagent/shared-types";
 import { getDeviceId } from "./device.js";
 
@@ -9,8 +10,9 @@ type BackoffState = {
 };
 
 const BACKOFF_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
+// import.meta.env is injected by vite-plugin-electron at build time
 const API_GATEWAY_URL =
-  process.env["VITE_API_GATEWAY_URL"] ?? "http://localhost:3000";
+  (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "";
 
 let state: BackoffState = { attempt: 0, timer: null, aborted: false };
 
@@ -90,27 +92,31 @@ export function handleConnected(): void {
 /**
  * Register the device with the API gateway so it appears as online.
  * Called after the renderer obtains a Supabase auth token and sends it here via IPC.
+ * Returns the LiveKit room token for the renderer to connect with.
  */
-export async function registerDevice(
-  authToken: string,
-  deviceName: string = "Desktop",
-): Promise<void> {
+export async function registerDevice(authToken: string): Promise<string> {
   const deviceId = getDeviceId();
-  const response = await fetch(
-    `${API_GATEWAY_URL}/api/rooms/desktop/register`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({ deviceId, name: deviceName }),
+  const platform = process.platform as "darwin" | "win32" | "linux";
+  const response = await fetch(`${API_GATEWAY_URL}/rooms/desktop/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`,
     },
-  );
+    body: JSON.stringify({
+      id: deviceId,
+      hostname: os.hostname(),
+      platform,
+      capabilities: ["file_read", "file_write", "workspace_search", "run_llm"],
+    }),
+  });
 
   if (!response.ok) {
     throw new Error(
       `Device registration failed: ${response.status} ${response.statusText}`,
     );
   }
+
+  const data = (await response.json()) as { ok: boolean; roomToken: string };
+  return data.roomToken;
 }

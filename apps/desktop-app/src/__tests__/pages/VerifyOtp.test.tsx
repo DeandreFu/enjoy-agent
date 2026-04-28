@@ -22,7 +22,11 @@ describe("VerifyOtp page", () => {
 
   it("renders the email, OTP input and verify button", () => {
     render(
-      <VerifyOtp email="user@example.com" onSuccess={vi.fn()} onBack={vi.fn()} />,
+      <VerifyOtp
+        email="user@example.com"
+        onSuccess={vi.fn()}
+        onBack={vi.fn()}
+      />,
     );
 
     expect(screen.getByText("user@example.com")).toBeInTheDocument();
@@ -62,7 +66,11 @@ describe("VerifyOtp page", () => {
     mockVerifyOtp.mockResolvedValue({ error: "Invalid OTP" });
 
     render(
-      <VerifyOtp email="user@example.com" onSuccess={vi.fn()} onBack={vi.fn()} />,
+      <VerifyOtp
+        email="user@example.com"
+        onSuccess={vi.fn()}
+        onBack={vi.fn()}
+      />,
     );
 
     fireEvent.change(screen.getByLabelText("验证码"), {
@@ -80,7 +88,11 @@ describe("VerifyOtp page", () => {
   it("calls onBack when back button is clicked", () => {
     const onBack = vi.fn();
     render(
-      <VerifyOtp email="user@example.com" onSuccess={vi.fn()} onBack={onBack} />,
+      <VerifyOtp
+        email="user@example.com"
+        onSuccess={vi.fn()}
+        onBack={onBack}
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: /返回注册/i }));

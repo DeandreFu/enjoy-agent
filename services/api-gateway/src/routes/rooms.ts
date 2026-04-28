@@ -42,7 +42,6 @@ export async function roomRoutes(fastify: FastifyInstance): Promise<void> {
       summary: "Register a desktop device and get a LiveKit room token",
       body: z.object({
         id: z.string(),
-        userId: z.string(),
         hostname: z.string(),
         platform: z.enum(["darwin", "win32", "linux"]),
         capabilities: z.array(z.string()),
@@ -51,7 +50,6 @@ export async function roomRoutes(fastify: FastifyInstance): Promise<void> {
     handler: async (request, reply) => {
       const body = request.body as {
         id: string;
-        userId: string;
         hostname: string;
         platform: "darwin" | "win32" | "linux";
         capabilities: string[];

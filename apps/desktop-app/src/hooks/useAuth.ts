@@ -53,6 +53,10 @@ export function useAuth(): UseAuthReturn {
     try {
       const { error } = await supabase.auth.signInWithPassword(credentials);
       return { error: error?.message ?? null };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : "服务不可用，请稍后重试",
+      };
     } finally {
       setLoading(false);
     }
@@ -70,6 +74,10 @@ export function useAuth(): UseAuthReturn {
     try {
       const { error } = await supabase.auth.signUp(credentials);
       return { error: error?.message ?? null };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : "服务不可用，请稍后重试",
+      };
     } finally {
       setLoading(false);
     }
@@ -87,6 +95,10 @@ export function useAuth(): UseAuthReturn {
         type: "email",
       });
       return { error: error?.message ?? null };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : "服务不可用，请稍后重试",
+      };
     } finally {
       setLoading(false);
     }

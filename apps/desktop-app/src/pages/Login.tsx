@@ -24,9 +24,7 @@ type Props = {
   onSignUp: () => void;
 };
 
-function toFieldErrors(
-  errors: Array<unknown>,
-): Array<{ message?: string }> {
+function toFieldErrors(errors: Array<unknown>): Array<{ message?: string }> {
   return errors.flatMap((e): Array<{ message?: string }> => {
     if (e === null || e === undefined || e === false) return [];
     if (typeof e === "string") return [{ message: e }];
@@ -119,7 +117,9 @@ export default function Login({ onSuccess, onSignUp }: Props) {
                       aria-invalid={isInvalid}
                     />
                     {isInvalid && (
-                      <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+                      <FieldError
+                        errors={toFieldErrors(field.state.meta.errors)}
+                      />
                     )}
                   </Field>
                 );
@@ -146,7 +146,9 @@ export default function Login({ onSuccess, onSignUp }: Props) {
                       aria-invalid={isInvalid}
                     />
                     {isInvalid && (
-                      <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+                      <FieldError
+                        errors={toFieldErrors(field.state.meta.errors)}
+                      />
                     )}
                   </Field>
                 );
@@ -155,9 +157,15 @@ export default function Login({ onSuccess, onSignUp }: Props) {
 
             {/* Submit button */}
             <Field>
-              <form.Subscribe selector={(state) => [state.isSubmitting] as const}>
+              <form.Subscribe
+                selector={(state) => [state.isSubmitting] as const}
+              >
                 {([isSubmitting]) => (
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={isSubmitting}
+                  >
                     {isSubmitting ? (
                       <Loader2 className="mr-2 size-4 animate-spin" />
                     ) : null}

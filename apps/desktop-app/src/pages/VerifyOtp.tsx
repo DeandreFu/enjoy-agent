@@ -27,9 +27,7 @@ type Props = {
   onBack: () => void;
 };
 
-function toFieldErrors(
-  errors: Array<unknown>,
-): Array<{ message?: string }> {
+function toFieldErrors(errors: Array<unknown>): Array<{ message?: string }> {
   return errors.flatMap((e): Array<{ message?: string }> => {
     if (e === null || e === undefined || e === false) return [];
     if (typeof e === "string") return [{ message: e }];
@@ -119,7 +117,9 @@ export default function VerifyOtp({ email, onSuccess, onBack }: Props) {
                       className="tracking-[0.5em] text-center text-lg"
                     />
                     {isInvalid && (
-                      <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+                      <FieldError
+                        errors={toFieldErrors(field.state.meta.errors)}
+                      />
                     )}
                   </Field>
                 );
@@ -128,9 +128,15 @@ export default function VerifyOtp({ email, onSuccess, onBack }: Props) {
 
             {/* Submit button */}
             <Field>
-              <form.Subscribe selector={(state) => [state.isSubmitting] as const}>
+              <form.Subscribe
+                selector={(state) => [state.isSubmitting] as const}
+              >
                 {([isSubmitting]) => (
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={isSubmitting}
+                  >
                     {isSubmitting ? (
                       <Loader2 className="mr-2 size-4 animate-spin" />
                     ) : null}

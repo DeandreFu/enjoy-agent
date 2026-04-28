@@ -1,0 +1,65 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // ── Main Process (Node.js) ──────────────────────────────────────
+      "name": "Debug Electron - Main",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron-vite",
+      "runtimeArgs": ["dev"],
+      "env": {
+        "ELECTRON_ENABLE_LOGGING": "1",
+        "ELECTRON_EXTRA_LAUNCH_ARGS": "--remote-debugging-port=9222",
+        "NODE_ENV": "development"
+      },
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/apps/electron-app/out/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "cwd": "${workspaceFolder}/apps/electron-app",
+      "presentation": { "group": "electron", "order": 2 }
+    },
+    {
+      // ── Renderer Process (Chromium) ─────────────────────────────────
+      // 依赖 Main 进程已通过 --remote-debugging-port=9222 启动
+      "name": "Debug Electron - Renderer",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}/apps/electron-app/src/renderer",
+      "sourceMapPathOverrides": {
+        // Vite 虚拟路径映射
+        "/@fs/*": "${workspaceFolder}/*",
+        // 共享包 sourcemap 映射（packages/* 直接指向 .ts 源文件）
+        "/packages/*": "${workspaceFolder}/packages/*"
+      },
+      "presentation": { "group": "electron", "order": 3 }
+    },
+    {
+      // ── Expo Metro Bundler ──────────────────────────────────────────
+      "name": "Debug Expo - Metro",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["expo", "start", "--dev-client"],
+      "cwd": "${workspaceFolder}/apps/expo-app",
+      "env": {
+        // Ubuntu 上跳过环境检查，macOS 上无副作用
+        "EXPO_NO_DOCTOR": "1"
+      },
+      "presentation": { "group": "expo", "order": 1 }
+    }
+  ],
+  "compounds": [
+    {
+      // ── 日常首选：同时调试 Main + Renderer ─────────────────────────
+      "name": "🚀 Debug Electron (Full Stack)",
+      "configurations": ["Debug Electron - Main", "Debug Electron - Renderer"],
+      "stopAll": true,
+      "presentation": { "group": "electron", "order": 1 }
+    }
+  ]
+}

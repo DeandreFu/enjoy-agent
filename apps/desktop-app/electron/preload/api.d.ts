@@ -5,7 +5,7 @@
 export interface ElectronAPI {
   // Device
   getDeviceId: () => Promise<string>;
-  registerDevice: (authToken: string, deviceName?: string) => Promise<void>;
+  registerDevice: (authToken: string) => Promise<string>;
 
   // Workspace file access
   readFile: (filePath: string) => Promise<string>;

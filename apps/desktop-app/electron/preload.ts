@@ -69,9 +69,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   endBridge: (sessionId: string): Promise<void> =>
     ipcRenderer.invoke(IPC.BRIDGE_END, sessionId),
 
-  // Device registration (renderer provides Supabase JWT)
-  registerDevice: (authToken: string, deviceName?: string): Promise<void> =>
-    ipcRenderer.invoke("device:register", authToken, deviceName),
+  // Device registration (renderer provides Supabase JWT, returns LiveKit room token)
+  registerDevice: (authToken: string): Promise<string> =>
+    ipcRenderer.invoke("device:register", authToken),
 
   // electron-store persistence (auth token)
   storeSet: (key: string, value: string): Promise<void> =>

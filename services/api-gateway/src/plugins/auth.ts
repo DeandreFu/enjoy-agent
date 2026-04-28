@@ -1,7 +1,6 @@
 import fp from "fastify-plugin";
 import type { FastifyInstance } from "fastify";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import * as jwt from "jsonwebtoken";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -20,9 +19,8 @@ declare module "fastify" {
 export default fp(async function supabasePlugin(fastify: FastifyInstance) {
   const supabaseUrl = process.env["SUPABASE_URL"];
   const supabaseServiceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  const jwtSecret = process.env["SUPABASE_JWT_SECRET"];
 
-  if (!supabaseUrl || !supabaseServiceKey || !jwtSecret) {
+  if (!supabaseUrl || !supabaseServiceKey) {
     throw new Error("Missing Supabase environment variables");
   }
 
@@ -43,17 +41,16 @@ export default fp(async function supabasePlugin(fastify: FastifyInstance) {
         return reply.code(401).send({ error: "Missing authorization header" });
       }
       const token = authHeader.slice(7);
-      try {
-        const payload = jwt.verify(token, jwtSecret, {
-          algorithms: ["HS256"],
-        }) as {
-          sub: string;
-          email: string;
-        };
-        request.user = { userId: payload.sub, email: payload.email };
-      } catch {
+      // Validate by calling Supabase auth — works regardless of JWT secret config
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data.user) {
+        fastify.log.warn({ error }, "Supabase token validation failed");
         return reply.code(401).send({ error: "Invalid token" });
       }
+      request.user = {
+        userId: data.user.id,
+        email: data.user.email ?? "",
+      };
     },
   );
 });

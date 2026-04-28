@@ -58,8 +58,8 @@ app.whenReady().then(() => {
       callback(mediaPermissions.has(permission));
     },
   );
-  session.defaultSession.setPermissionCheckHandler(
-    (_webContents, permission) => mediaPermissions.has(permission),
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) =>
+    mediaPermissions.has(permission),
   );
 
   // On macOS the OS itself gates microphone access; ask once at startup.

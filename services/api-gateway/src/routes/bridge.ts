@@ -7,7 +7,7 @@ import {
 } from "../lib/presence.js";
 import { generateRoomToken } from "../lib/tokens.js";
 import { ROOM_NAMES } from "@voiceagent/shared-types";
-import { DataPacket_Kind } from "livekit-server-sdk";
+import { DataPacket_Kind, AgentDispatchClient } from "livekit-server-sdk";
 
 export async function bridgeRoutes(fastify: FastifyInstance): Promise<void> {
   // POST /api/bridge/initiate
@@ -61,6 +61,27 @@ export async function bridgeRoutes(fastify: FastifyInstance): Promise<void> {
         userId,
         "publisher",
       );
+
+      // Dispatch agent to bridge room so it is ready when participants join.
+      const livekitInternalUrl =
+        process.env["LIVEKIT_INTERNAL_URL"] ?? process.env["LIVEKIT_URL"];
+      const apiKey = process.env["LIVEKIT_API_KEY"];
+      const apiSecret = process.env["LIVEKIT_API_SECRET"];
+      if (livekitInternalUrl && apiKey && apiSecret) {
+        const dispatchClient = new AgentDispatchClient(
+          livekitInternalUrl,
+          apiKey,
+          apiSecret,
+        );
+        dispatchClient
+          .createDispatch(bridgeRoomName, "")
+          .catch((err: unknown) => {
+            fastify.log.warn(
+              { err },
+              "Bridge agent dispatch failed (non-fatal)",
+            );
+          });
+      }
 
       return {
         sessionId,

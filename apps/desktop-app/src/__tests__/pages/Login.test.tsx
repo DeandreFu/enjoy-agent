@@ -25,9 +25,7 @@ describe("Login page", () => {
 
     expect(screen.getByLabelText("邮箱")).toBeInTheDocument();
     expect(screen.getByLabelText("密码")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /登录/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /登录/i })).toBeInTheDocument();
   });
 
   it("calls signIn with credentials on submit", async () => {
@@ -83,4 +81,3 @@ describe("Login page", () => {
     expect(onSignUp).toHaveBeenCalled();
   });
 });
-

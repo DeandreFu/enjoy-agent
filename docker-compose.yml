@@ -12,7 +12,7 @@ services:
     restart: unless-stopped
 
   livekit:
-    image: livekit/livekit-server:v1.7
+    image: livekit/livekit-server:v1.11
     command: --config /etc/livekit.yaml
     env_file: .env
     environment:

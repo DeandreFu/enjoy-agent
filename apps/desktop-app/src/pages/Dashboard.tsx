@@ -53,17 +53,21 @@ function statusBadge(status: "idle" | "connecting" | "connected" | "error"): {
 export default function Dashboard({ onNavigate, onSignOut }: Props) {
   const { connectionStatus, deviceId, connect, disconnect } =
     useDesktopSession();
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
 
   const badge = statusBadge(connectionStatus);
 
   const handleConnect = async (): Promise<void> => {
-    const token = await window.electronAPI.storeGet("authToken");
+    const token = session?.access_token ?? null;
     if (!token) {
       onSignOut();
       return;
     }
-    await connect(token);
+    try {
+      await connect(token);
+    } catch (err) {
+      console.error("Connect failed:", err);
+    }
   };
 
   const handleDisconnect = async (): Promise<void> => {

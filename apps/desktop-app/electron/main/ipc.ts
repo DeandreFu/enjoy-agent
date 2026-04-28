@@ -95,11 +95,26 @@ export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
     }
   });
 
-  // --- Device registration (renderer provides auth token) ---
-  ipcMain.handle(
-    "device:register",
-    async (_event, authToken: string, deviceName?: string) => {
-      await registerDevice(authToken, deviceName);
+  // Forward bridge call-request from renderer to renderer (main acts as relay).
+  // The renderer receives the data message from LiveKit and sends it here;
+  // main rebroadcasts it as BRIDGE_INCOMING so App.tsx and useBridgeIncoming
+  // can show the IncomingCall screen.
+  ipcMain.on(
+    "bridge:call-request",
+    (_event, payload: { sessionId: string; fromUserId: string }) => {
+      const win = getWin();
+      if (win) {
+        win.webContents.send(IPC.BRIDGE_INCOMING, {
+          type: "call-request",
+          sessionId: payload.sessionId,
+          fromUserId: payload.fromUserId,
+        });
+      }
     },
   );
+
+  // --- Device registration (renderer provides auth token, returns LiveKit room token) ---
+  ipcMain.handle("device:register", async (_event, authToken: string) => {
+    return await registerDevice(authToken);
+  });
 }

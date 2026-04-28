@@ -76,9 +76,7 @@ describe("Signup page", () => {
     );
 
     await waitFor(() =>
-      expect(
-        screen.getByText("Email already registered"),
-      ).toBeInTheDocument(),
+      expect(screen.getByText("Email already registered")).toBeInTheDocument(),
     );
   });
 
