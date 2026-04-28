@@ -78,4 +78,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke("store:set", key, value),
   storeGet: (key: string): Promise<string | null> =>
     ipcRenderer.invoke("store:get", key),
+
+  // AI debug harness: renderer → main NDJSON bridge. No-op when the
+  // main process has not initialised the receiving handler (i.e.
+  // DEBUG_RUN_ID is unset).
+  debugLog: (level: string, event: string, payload: unknown): void => {
+    ipcRenderer.send("debug:log", level, event, payload);
+  },
 });

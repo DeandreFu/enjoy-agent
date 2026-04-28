@@ -45,6 +45,10 @@ export interface ElectronAPI {
   // electron-store persistence
   storeSet: (key: string, value: string) => Promise<void>;
   storeGet: (key: string) => Promise<string | null>;
+
+  // AI debug harness — fire-and-forget bridge. Always present; calls are
+  // dropped on the main side when DEBUG_RUN_ID is not set.
+  debugLog: (level: string, event: string, payload: unknown) => void;
 }
 
 export type BridgeIncomingPayload =

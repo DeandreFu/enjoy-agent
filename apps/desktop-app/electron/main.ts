@@ -7,6 +7,8 @@ import {
   destroyLiveKitManager,
 } from "./main/livekit.manager.js";
 import { handleBridgeCallRequest } from "./main/bridge.handler.js";
+import { startLogBridge } from "./debug/log-bridge.js";
+import { createPermissionHandler } from "./main/permissions.js";
 import { IPC } from "@voiceagent/shared-types";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,22 +46,28 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // Initialise the AI debug log bridge before the renderer loads so the
+  // very first console line is captured. No-op if DEBUG_RUN_ID is unset.
+  startLogBridge(process.env["APP_ROOT"] ?? __dirname);
+
   // Grant microphone (and speaker) access to the renderer. Electron does NOT
   // auto-prompt for media permissions like a browser; without these handlers
   // navigator.mediaDevices.getUserMedia silently fails and no OS prompt
   // appears. We restrict approval to the dev server / packaged file origin.
-  const mediaPermissions = new Set([
-    "media",
-    "mediaKeySystem",
-    "display-capture",
-  ]);
+  //
+  // Production code path is identical to debug; the DEBUG_FAKE_MEDIA branch
+  // sits inside the same handler instance so the spec/production handler
+  // is exercised in tests.
+  const permissionHandler = createPermissionHandler({
+    fakeMedia: process.env["DEBUG_FAKE_MEDIA"] === "1",
+  });
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback) => {
-      callback(mediaPermissions.has(permission));
+      callback(permissionHandler.shouldGrant(permission));
     },
   );
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) =>
-    mediaPermissions.has(permission),
+    permissionHandler.shouldGrant(permission),
   );
 
   // On macOS the OS itself gates microphone access; ask once at startup.
