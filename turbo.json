@@ -31,6 +31,16 @@
     },
     "clean": {
       "cache": false
+    },
+    "debug:doctor": {
+      "cache": false
+    },
+    "debug:e2e": {
+      "cache": false,
+      "dependsOn": [
+        "@voiceagent/agent#build",
+        "@voiceagent/api-gateway#build"
+      ]
     }
   }
 }

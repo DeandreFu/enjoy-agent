@@ -32,3 +32,11 @@ Thumbs.db
 # Editor
 .vscode/settings.json
 *.local
+
+# AI debug harness artifacts
+.debug/
+
+# Playwright artifacts
+apps/desktop-app/test-results/
+apps/desktop-app/playwright-report/
+
