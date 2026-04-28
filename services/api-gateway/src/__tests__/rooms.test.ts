@@ -1,6 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { buildApp } from "../index.js";
 
+const { mockCreateDispatch, mockAgentDispatchClient } = vi.hoisted(() => ({
+  mockCreateDispatch: vi.fn().mockResolvedValue(undefined),
+  mockAgentDispatchClient: vi.fn().mockImplementation(() => ({
+    createDispatch: vi
+      .fn()
+      .mockImplementation((...args: unknown[]) => mockCreateDispatch(...args)),
+  })),
+}));
+
+vi.mock("livekit-server-sdk", () => ({
+  AgentDispatchClient: mockAgentDispatchClient,
+}));
+
 vi.mock("../plugins/redis.js", async () => {
   const fp = (await import("fastify-plugin")).default;
   return {
@@ -65,6 +78,14 @@ vi.mock("../lib/tokens.js", () => ({
 }));
 
 describe("POST /api/rooms/join", () => {
+  beforeEach(() => {
+    mockCreateDispatch.mockClear();
+    mockAgentDispatchClient.mockClear();
+    process.env["LIVEKIT_INTERNAL_URL"] = "ws://livekit:7880";
+    process.env["LIVEKIT_API_KEY"] = "devkey";
+    process.env["LIVEKIT_API_SECRET"] = "secret";
+  });
+
   it("returns a room token for valid request", async () => {
     const app = await buildApp();
     const res = await app.inject({
@@ -76,6 +97,35 @@ describe("POST /api/rooms/join", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.token).toBe("mock-livekit-token");
+    await app.close();
+  });
+
+  it("dispatches an agent for publisher voice rooms", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/rooms/join",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { roomName: "session:user-1", role: "publisher" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockCreateDispatch).toHaveBeenCalledWith(
+      "session:user-1",
+      "voiceagent-assistant",
+    );
+    await app.close();
+  });
+
+  it("does not dispatch an agent for subscriber room tokens", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/rooms/join",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { roomName: "session:user-1", role: "subscriber" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockCreateDispatch).not.toHaveBeenCalled();
     await app.close();
   });
 
@@ -101,6 +151,70 @@ describe("GET /api/rooms/desktop/:userId", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([]);
+    await app.close();
+  });
+});
+
+describe("POST /api/rooms/desktop/register", () => {
+  beforeEach(() => {
+    mockCreateDispatch.mockClear();
+    mockAgentDispatchClient.mockClear();
+    process.env["LIVEKIT_INTERNAL_URL"] = "ws://livekit:7880";
+    process.env["LIVEKIT_API_KEY"] = "devkey";
+    process.env["LIVEKIT_API_SECRET"] = "secret";
+  });
+
+  it("dispatches an agent to the desktop room after registration", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/rooms/desktop/register",
+      headers: { authorization: "Bearer valid-token" },
+      payload: {
+        id: "device-1",
+        hostname: "workstation",
+        platform: "linux",
+        capabilities: ["workspace_search"],
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mockCreateDispatch).toHaveBeenCalledWith(
+      "desktop:device-1",
+      "voiceagent-assistant",
+    );
+    await app.close();
+  });
+
+  it("deduplicates repeated desktop room dispatches for the same server instance", async () => {
+    const app = await buildApp();
+    const payload = {
+      id: "device-1",
+      hostname: "workstation",
+      platform: "linux",
+      capabilities: ["workspace_search"],
+    };
+
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/rooms/desktop/register",
+      headers: { authorization: "Bearer valid-token" },
+      payload,
+    });
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/rooms/desktop/register",
+      headers: { authorization: "Bearer valid-token" },
+      payload,
+    });
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(mockCreateDispatch).toHaveBeenCalledTimes(1);
+    expect(mockCreateDispatch).toHaveBeenCalledWith(
+      "desktop:device-1",
+      "voiceagent-assistant",
+    );
     await app.close();
   });
 });

@@ -13,6 +13,8 @@ import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import { execSync } from "node:child_process";
+import yaml from "js-yaml";
+import { z } from "zod";
 import { findRepoRoot } from "./paths.js";
 
 export type CheckResult = {
@@ -20,6 +22,46 @@ export type CheckResult = {
   ok: boolean;
   hint?: string;
 };
+
+const LiveKitConfigSchema = z
+  .object({
+    room: z
+      .object({
+        enabled_codecs: z
+          .array(
+            z
+              .object({
+                mime: z.string().optional(),
+              })
+              .passthrough(),
+          )
+          .optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+function readEnvValue(filePath: string, key: string): string | undefined {
+  if (!fs.existsSync(filePath)) return undefined;
+  const text = fs.readFileSync(filePath, "utf8");
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    if (line.slice(0, eq).trim() !== key) continue;
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    return value;
+  }
+  return undefined;
+}
 
 function safeExec(cmd: string): string | null {
   try {
@@ -99,6 +141,59 @@ export function checkLiveKitNodeIp(repoRoot: string): CheckResult {
   return { name: "livekit-node-ip", ok: true };
 }
 
+export function checkLiveKitCodecs(repoRoot: string): CheckResult {
+  const yamlPath = path.join(repoRoot, "infra", "livekit", "livekit.yaml");
+  if (!fs.existsSync(yamlPath)) {
+    return {
+      name: "livekit-codecs",
+      ok: false,
+      hint: `Missing ${yamlPath}.`,
+    };
+  }
+
+  try {
+    const config = LiveKitConfigSchema.parse(
+      yaml.load(fs.readFileSync(yamlPath, "utf8")),
+    );
+    const codecs = config.room?.enabled_codecs;
+    if (!codecs || codecs.length === 0) {
+      return {
+        name: "livekit-codecs",
+        ok: false,
+        hint: "infra/livekit/livekit.yaml must explicitly set room.enabled_codecs without audio/red; LiveKit defaults include audio/red.",
+      };
+    }
+
+    const mimeTypes = codecs
+      .map((codec) => codec.mime?.toLowerCase())
+      .filter((mime): mime is string => Boolean(mime));
+
+    if (!mimeTypes.includes("audio/opus")) {
+      return {
+        name: "livekit-codecs",
+        ok: false,
+        hint: "infra/livekit/livekit.yaml room.enabled_codecs must include audio/opus.",
+      };
+    }
+
+    if (mimeTypes.includes("audio/red")) {
+      return {
+        name: "livekit-codecs",
+        ok: false,
+        hint: "infra/livekit/livekit.yaml room.enabled_codecs must omit audio/red for local Electron dev; audio/red can trigger PT=111 SDP collisions.",
+      };
+    }
+
+    return { name: "livekit-codecs", ok: true };
+  } catch (err) {
+    return {
+      name: "livekit-codecs",
+      ok: false,
+      hint: `Cannot parse infra/livekit/livekit.yaml: ${(err as Error).message}`,
+    };
+  }
+}
+
 export async function checkApiGatewayHealth(
   url = "http://localhost:3010/health",
 ): Promise<CheckResult> {
@@ -149,6 +244,19 @@ export function checkEnvFiles(repoRoot: string): CheckResult {
     };
   }
   return { name: "env-files-present", ok: true };
+}
+
+export function checkDesktopLiveKitUrl(repoRoot: string): CheckResult {
+  const envPath = path.join(repoRoot, "apps", "desktop-app", ".env.local");
+  const livekitUrl = readEnvValue(envPath, "VITE_LIVEKIT_URL");
+  if (livekitUrl !== "ws://localhost:7880") {
+    return {
+      name: "desktop-livekit-url-local",
+      ok: false,
+      hint: `apps/desktop-app/.env.local VITE_LIVEKIT_URL must be ws://localhost:7880 for the local Electron PT=111 fix; got ${livekitUrl ?? "<missing>"}.`,
+    };
+  }
+  return { name: "desktop-livekit-url-local", ok: true };
 }
 
 /**
@@ -216,6 +324,7 @@ export async function runChecks(): Promise<CheckResult[]> {
   results.push(checkDockerDaemon());
   results.push(checkLiveKitContainer());
   results.push(checkLiveKitNodeIp(root));
+  results.push(checkLiveKitCodecs(root));
   results.push(await checkApiGatewayHealth());
   results.push(await checkSupabase());
   results.push(checkGpu());
@@ -223,5 +332,6 @@ export async function runChecks(): Promise<CheckResult[]> {
     results.push(await checkPortFreeAsync(port));
   }
   results.push(checkEnvFiles(root));
+  results.push(checkDesktopLiveKitUrl(root));
   return results;
 }

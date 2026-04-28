@@ -48,3 +48,69 @@ export const BridgeMessageSchema = z.discriminatedUnion("type", [
 ]);
 
 export type BridgeMessageParsed = z.infer<typeof BridgeMessageSchema>;
+
+const VoiceEventBaseSchema = z.object({
+  id: z.string(),
+  createdAt: z.number(),
+});
+
+export const VoiceAgentStateSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:agent-state"),
+  oldState: z.enum([
+    "initializing",
+    "idle",
+    "listening",
+    "thinking",
+    "speaking",
+  ]),
+  newState: z.enum([
+    "initializing",
+    "idle",
+    "listening",
+    "thinking",
+    "speaking",
+  ]),
+});
+
+export const VoiceUserStateSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:user-state"),
+  oldState: z.enum(["speaking", "listening", "away"]),
+  newState: z.enum(["speaking", "listening", "away"]),
+});
+
+export const VoiceTranscriptSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:transcript"),
+  transcript: z.string(),
+  isFinal: z.boolean(),
+  language: z.string().nullable(),
+});
+
+export const VoiceMessageSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:message"),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+});
+
+export const VoiceMetricSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:metric"),
+  metricType: z.string(),
+  label: z.string().optional(),
+  durationMs: z.number().optional(),
+  audioDurationMs: z.number().optional(),
+});
+
+export const VoiceErrorSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:error"),
+  message: z.string(),
+});
+
+export const VoiceSessionEventSchema = z.discriminatedUnion("type", [
+  VoiceAgentStateSchema,
+  VoiceUserStateSchema,
+  VoiceTranscriptSchema,
+  VoiceMessageSchema,
+  VoiceMetricSchema,
+  VoiceErrorSchema,
+]);
+
+export type VoiceSessionEvent = z.infer<typeof VoiceSessionEventSchema>;

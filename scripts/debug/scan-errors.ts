@@ -26,6 +26,7 @@ const SOURCES = [
   "agent",
   "api-gateway",
   "livekit",
+  "chromium",
   "harness",
   "doctor",
 ] as const;
@@ -61,7 +62,8 @@ export async function scanErrorsForRun(
 
       // Whitelist: any cookbook entry with expected:true whose jq matches this file.
       const isExpected = cookbook.some(
-        (e) => e.sources.includes(source) && runJqAgainstFile(e.symptom_jq, file),
+        (e) =>
+          e.sources.includes(source) && runJqAgainstFile(e.symptom_jq, file),
       );
       if (isExpected) continue;
 

@@ -2,11 +2,7 @@ import { BrowserWindow, ipcMain } from "electron";
 import Store from "electron-store";
 import { IPC } from "@voiceagent/shared-types";
 import { executeTool, getRecentExecutions } from "./tool.executor.js";
-import {
-  registerDevice,
-  handleConnected,
-  handleDisconnect,
-} from "./livekit.manager.js";
+import { registerDevice, handleConnected } from "./livekit.manager.js";
 import { getDeviceId } from "./device.js";
 
 const store = new Store<Record<string, string>>();
@@ -89,10 +85,9 @@ export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
   });
 
   ipcMain.on("livekit:disconnected", () => {
-    const win = getWin();
-    if (win) {
-      handleDisconnect(win);
-    }
+    // The renderer owns the browser WebRTC Room lifecycle. LiveKit's client
+    // handles transient reconnects internally; main must not schedule a second
+    // renderer connection path after an intentional UI disconnect.
   });
 
   // Forward bridge call-request from renderer to renderer (main acts as relay).

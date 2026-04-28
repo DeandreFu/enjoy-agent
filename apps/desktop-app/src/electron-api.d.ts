@@ -2,13 +2,11 @@
 export interface ElectronAPI {
   // Device
   getDeviceId: () => Promise<string>;
-  registerDevice: (authToken: string, deviceName?: string) => Promise<void>;
+  registerDevice: (authToken: string, deviceName?: string) => Promise<string>;
 
   // Workspace file access
   readFile: (filePath: string) => Promise<string>;
-  listFiles: (
-    directory?: string,
-  ) => Promise<Array<{ name: string; isDirectory: boolean }>>;
+  listFiles: (directory?: string) => Promise<ListFilesResult>;
 
   // Tool execution (AI-driven, goes through confirmation dialogs)
   executeTool: (
@@ -42,6 +40,9 @@ export interface ElectronAPI {
   // electron-store persistence
   storeSet: (key: string, value: string) => Promise<void>;
   storeGet: (key: string) => Promise<string | null>;
+
+  // Debug logging bridge
+  debugLog: (level: string, event: string, payload: unknown) => void;
 }
 
 export type BridgeIncomingPayload =
@@ -57,6 +58,14 @@ export type ToolExecution = {
   result: string | null;
   error: string | null;
   executed_at: number;
+};
+
+export type ListFilesResult = {
+  directory: string;
+  totalEntries: number;
+  entries: Array<{ name: string; isDirectory: boolean }>;
+  omittedEntries: number;
+  truncated: boolean;
 };
 
 declare global {

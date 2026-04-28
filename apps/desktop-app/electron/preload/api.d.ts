@@ -9,9 +9,7 @@ export interface ElectronAPI {
 
   // Workspace file access
   readFile: (filePath: string) => Promise<string>;
-  listFiles: (
-    directory?: string,
-  ) => Promise<Array<{ name: string; isDirectory: boolean }>>;
+  listFiles: (directory?: string) => Promise<ListFilesResult>;
 
   // Tool execution (AI-driven, goes through confirmation dialogs)
   executeTool: (
@@ -64,6 +62,14 @@ export type ToolExecution = {
   result: string | null;
   error: string | null;
   executed_at: number;
+};
+
+export type ListFilesResult = {
+  directory: string;
+  totalEntries: number;
+  entries: Array<{ name: string; isDirectory: boolean }>;
+  omittedEntries: number;
+  truncated: boolean;
 };
 
 declare global {

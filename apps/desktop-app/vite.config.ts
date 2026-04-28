@@ -9,6 +9,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@voiceagent/voice-protocol": path.resolve(
+        __dirname,
+        "../../packages/voice-protocol/src/index.ts",
+      ),
     },
   },
   plugins: [

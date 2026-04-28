@@ -102,6 +102,9 @@ The harness gives the agent four guarantees:
 - [cookbook-format.md](./cookbook-format.md) — frontmatter spec, matching
   algorithm, append rule.
 - [case-studies.md](./case-studies.md) — bugs we fixed using the harness.
+- [evaluation-optimization-report.md](./evaluation-optimization-report.md) —
+  post-adoption ROI evaluation and optimization plan after the first real
+  desktop voice bug fix.
 
 ## Skill packaging
 

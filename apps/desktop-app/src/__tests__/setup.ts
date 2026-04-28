@@ -16,6 +16,7 @@ const mockElectronAPI = {
   listFiles: vi.fn().mockResolvedValue([]),
   executeTool: vi.fn().mockResolvedValue({ result: null }),
   getToolHistory: vi.fn().mockResolvedValue([]),
+  registerDevice: vi.fn().mockResolvedValue("test-room-token"),
   storeSet: vi.fn().mockResolvedValue(undefined),
   storeGet: vi.fn().mockResolvedValue(null),
 };

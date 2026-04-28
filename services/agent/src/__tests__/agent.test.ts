@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { ROOM_PREFIX } from "@voiceagent/shared-types";
+import { canUseDesktopTools } from "../agent.js";
 
 vi.mock("../plugins/whisper-stt.js", () => ({
   createWhisperSTT: vi.fn().mockReturnValue({ type: "whisper-stt" }),
@@ -49,5 +50,19 @@ describe("Room name detection", () => {
   it("detects desktop room from room name", () => {
     const roomName = "desktop:device-1";
     expect(roomName.startsWith(`${ROOM_PREFIX.DESKTOP}:`)).toBe(true);
+  });
+});
+
+describe("canUseDesktopTools", () => {
+  it("enables desktop tools in bridge rooms", () => {
+    expect(canUseDesktopTools("bridge:user-1:device-1")).toBe(true);
+  });
+
+  it("enables desktop tools in desktop voice rooms", () => {
+    expect(canUseDesktopTools("desktop:device-1")).toBe(true);
+  });
+
+  it("does not enable desktop tools in user session rooms", () => {
+    expect(canUseDesktopTools("session:user-1")).toBe(false);
   });
 });

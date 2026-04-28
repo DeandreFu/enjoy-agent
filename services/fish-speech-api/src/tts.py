@@ -8,6 +8,9 @@ import numpy as np
 
 MOCK_GPU = os.environ.get("MOCK_GPU", "false").lower() == "true"
 MODEL_PATH = os.environ.get("MODEL_PATH", "/models/fish-speech")
+DEFAULT_MAX_NEW_TOKENS = 256
+MIN_MAX_NEW_TOKENS = 16
+MAX_MAX_NEW_TOKENS = 1024
 
 # Maximum text length to guard against runaway synthesis requests
 _MAX_TEXT_LEN = 2000
@@ -17,6 +20,17 @@ if TYPE_CHECKING:
 
 _engine: "_TTSInferenceEngine | None" = None
 _sample_rate: int = 44100  # resolved from model at load time
+
+
+def resolve_max_new_tokens() -> int:
+    raw_value = os.environ.get("FISH_SPEECH_MAX_NEW_TOKENS")
+    if raw_value is None:
+        return DEFAULT_MAX_NEW_TOKENS
+    try:
+        value = int(raw_value)
+    except ValueError:
+        return DEFAULT_MAX_NEW_TOKENS
+    return min(MAX_MAX_NEW_TOKENS, max(MIN_MAX_NEW_TOKENS, value))
 
 
 def _make_silence_wav(duration_s: float = 1.0, sample_rate: int = 24000) -> bytes:
@@ -123,7 +137,7 @@ def synthesize(text: str, voice: str = "default") -> bytes:
         text=text,
         references=[],
         reference_id=None,
-        max_new_tokens=1024,
+        max_new_tokens=resolve_max_new_tokens(),
         chunk_length=200,
         top_p=0.7,
         repetition_penalty=1.2,

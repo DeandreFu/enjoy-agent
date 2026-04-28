@@ -11,6 +11,8 @@
  */
 
 import { test, expect, _electron as electron } from "@playwright/test";
+import type { ChildProcess } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +20,36 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../../../../..");
 const fixtureWav = path.resolve(__dirname, "../fixtures/utterance.wav");
 const electronEntry = path.resolve(__dirname, "../../../dist-electron/main.js");
+
+function attachChromiumStderrCapture(
+  appProcess: ChildProcess,
+  runId: string,
+): void {
+  const stderr = appProcess.stderr;
+  if (!stderr) return;
+  const logsDir = path.join(repoRoot, ".debug", "logs", runId);
+  fs.mkdirSync(logsDir, { recursive: true });
+  const logPath = path.join(logsDir, "chromium.ndjson");
+  let buffer = "";
+
+  stderr.on("data", (chunk: Buffer | string) => {
+    buffer += chunk.toString();
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? "";
+    for (const text of lines) {
+      if (!text.trim()) continue;
+      const line = {
+        ts: new Date().toISOString(),
+        level: text.includes(":ERROR:") ? "error" : "warn",
+        source: "chromium",
+        runId,
+        event: "chromium.stderr",
+        payload: { text },
+      };
+      fs.appendFileSync(logPath, `${JSON.stringify(line)}\n`);
+    }
+  });
+}
 
 test("voice-chat happy path emits room.connected and agent.tts.first_byte", async () => {
   const runId = process.env["DEBUG_RUN_ID"];
@@ -38,6 +70,7 @@ test("voice-chat happy path emits room.connected and agent.tts.first_byte", asyn
     },
     cwd: repoRoot,
   });
+  attachChromiumStderrCapture(app.process(), runId!);
 
   const window = await app.firstWindow();
   await window.waitForLoadState("domcontentloaded");

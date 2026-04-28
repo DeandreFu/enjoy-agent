@@ -9,6 +9,8 @@ import { generateRoomToken } from "../lib/tokens.js";
 import { ROOM_NAMES } from "@voiceagent/shared-types";
 import { DataPacket_Kind, AgentDispatchClient } from "livekit-server-sdk";
 
+const AGENT_NAME = process.env["LIVEKIT_AGENT_NAME"] ?? "voiceagent-assistant";
+
 export async function bridgeRoutes(fastify: FastifyInstance): Promise<void> {
   // POST /api/bridge/initiate
   fastify.post("/api/bridge/initiate", {
@@ -74,7 +76,7 @@ export async function bridgeRoutes(fastify: FastifyInstance): Promise<void> {
           apiSecret,
         );
         dispatchClient
-          .createDispatch(bridgeRoomName, "")
+          .createDispatch(bridgeRoomName, AGENT_NAME)
           .catch((err: unknown) => {
             fastify.log.warn(
               { err },

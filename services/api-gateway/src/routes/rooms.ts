@@ -4,6 +4,55 @@ import { generateRoomToken } from "../lib/tokens.js";
 import { setDeviceOnline, getOnlineDevicesByUser } from "../lib/presence.js";
 import { ROOM_NAMES } from "@voiceagent/shared-types";
 import type { DesktopDevice } from "@voiceagent/shared-types";
+import { AgentDispatchClient } from "livekit-server-sdk";
+
+const DISPATCH_DEDUPE_WINDOW_MS = 60_000;
+const AGENT_NAME = process.env["LIVEKIT_AGENT_NAME"] ?? "voiceagent-assistant";
+const dispatchCacheByApp = new WeakMap<FastifyInstance, Map<string, number>>();
+
+function shouldDispatchAgent(
+  fastify: FastifyInstance,
+  roomName: string,
+): boolean {
+  const now = Date.now();
+  const cache = dispatchCacheByApp.get(fastify) ?? new Map<string, number>();
+  dispatchCacheByApp.set(fastify, cache);
+
+  for (const [cachedRoomName, expiresAt] of cache.entries()) {
+    if (expiresAt <= now) {
+      cache.delete(cachedRoomName);
+    }
+  }
+
+  const cachedExpiresAt = cache.get(roomName);
+  if (cachedExpiresAt && cachedExpiresAt > now) return false;
+
+  cache.set(roomName, now + DISPATCH_DEDUPE_WINDOW_MS);
+  return true;
+}
+
+function dispatchAgentToRoom(
+  fastify: FastifyInstance,
+  roomName: string,
+  context: string,
+): void {
+  const livekitInternalUrl =
+    process.env["LIVEKIT_INTERNAL_URL"] ?? process.env["LIVEKIT_URL"];
+  const apiKey = process.env["LIVEKIT_API_KEY"];
+  const apiSecret = process.env["LIVEKIT_API_SECRET"];
+  if (!livekitInternalUrl || !apiKey || !apiSecret) return;
+  if (!shouldDispatchAgent(fastify, roomName)) return;
+
+  const dispatchClient = new AgentDispatchClient(
+    livekitInternalUrl,
+    apiKey,
+    apiSecret,
+  );
+  dispatchClient.createDispatch(roomName, AGENT_NAME).catch((err: unknown) => {
+    dispatchCacheByApp.get(fastify)?.delete(roomName);
+    fastify.log.warn({ err, roomName }, `${context} agent dispatch failed`);
+  });
+}
 
 export async function roomRoutes(fastify: FastifyInstance): Promise<void> {
   // POST /api/rooms/join
@@ -26,6 +75,9 @@ export async function roomRoutes(fastify: FastifyInstance): Promise<void> {
 
       try {
         const tokenResponse = await generateRoomToken(roomName, userId, role);
+        if (role !== "subscriber") {
+          dispatchAgentToRoom(fastify, roomName, "Room join");
+        }
         return tokenResponse;
       } catch (err) {
         fastify.log.error(err);
@@ -74,6 +126,7 @@ export async function roomRoutes(fastify: FastifyInstance): Promise<void> {
           `desktop:${body.id}`,
           "publisher",
         );
+        dispatchAgentToRoom(fastify, roomName, "Desktop room");
         return { ok: true, roomToken: tokenResponse.token };
       } catch (err) {
         fastify.log.error(err);

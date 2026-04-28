@@ -5,6 +5,7 @@ import {
   BridgeToolCallSchema,
   BridgeToolResultSchema,
   BridgeHangupSchema,
+  VoiceSessionEventSchema,
 } from "../schemas.js";
 
 describe("BridgeCallRequestSchema", () => {
@@ -80,6 +81,44 @@ describe("BridgeMessageSchema (discriminated union)", () => {
 
   it("rejects unknown type", () => {
     const result = BridgeMessageSchema.safeParse({ type: "unknown:msg" });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("VoiceSessionEventSchema", () => {
+  it("parses a final user transcript event", () => {
+    const result = VoiceSessionEventSchema.safeParse({
+      type: "voice:transcript",
+      id: "evt-1",
+      transcript: "帮我总结一下当前项目的状态",
+      isFinal: true,
+      language: "zh",
+      createdAt: 1777359234000,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("parses an assistant conversation message", () => {
+    const result = VoiceSessionEventSchema.safeParse({
+      type: "voice:message",
+      id: "evt-2",
+      role: "assistant",
+      content: "我正在查看当前项目状态。",
+      createdAt: 1777359235000,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects voice events without an id", () => {
+    const result = VoiceSessionEventSchema.safeParse({
+      type: "voice:agent-state",
+      oldState: "listening",
+      newState: "thinking",
+      createdAt: 1777359236000,
+    });
+
     expect(result.success).toBe(false);
   });
 });

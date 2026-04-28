@@ -9,11 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  parseCookbook,
-  loadCookbook,
-  runJqAgainstFile,
-} from "../cookbook.js";
+import { parseCookbook, loadCookbook, runJqAgainstFile } from "../cookbook.js";
 
 let tmpRoot: string;
 
@@ -32,6 +28,16 @@ describe("parseCookbook", () => {
     expect(entries).toHaveLength(2);
     expect(entries[0]?.id).toBe("a");
     expect(entries[1]?.expected).toBe(true);
+  });
+
+  it("parses block-list sources without swallowing following fields", () => {
+    const text = `---\nid: pt111\nsymptom_jq: '(.payload.text // "") | test("PT=111")'\nsources:\n  - chromium\n  - renderer\nlikely_cause: c\nfix_pattern: f\nverified_in_run: null\n---\n\nbody\n`;
+
+    const entries = parseCookbook(text);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.sources).toEqual(["chromium", "renderer"]);
+    expect(entries[0]?.likely_cause).toBe("c");
   });
 
   it("returns empty array for input without frontmatter", () => {
@@ -57,7 +63,9 @@ describe("loadCookbook", () => {
 
 describe("runJqAgainstFile", () => {
   it("returns false for a missing file", () => {
-    expect(runJqAgainstFile(".event == \"x\"", path.join(tmpRoot, "no.ndjson"))).toBe(false);
+    expect(
+      runJqAgainstFile('.event == "x"', path.join(tmpRoot, "no.ndjson")),
+    ).toBe(false);
   });
 
   it("returns true when at least one line matches (requires jq)", () => {

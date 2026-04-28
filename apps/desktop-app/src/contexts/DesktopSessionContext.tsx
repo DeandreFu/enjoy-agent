@@ -16,6 +16,12 @@ import {
   type RemoteTrackPublication,
   type RemoteParticipant,
 } from "livekit-client";
+import {
+  BridgeCallRequestSchema,
+  BridgeToolCallSchema,
+  VoiceSessionEventSchema,
+  type VoiceSessionEvent,
+} from "@voiceagent/voice-protocol";
 
 const LIVEKIT_URL = (import.meta.env["VITE_LIVEKIT_URL"] as string) ?? "";
 
@@ -24,6 +30,7 @@ type ConnectionStatus = "idle" | "connecting" | "connected" | "error";
 export type DesktopSessionContextType = {
   connectionStatus: ConnectionStatus;
   deviceId: string | null;
+  voiceEvents: VoiceSessionEvent[];
   connect: (authToken: string) => Promise<void>;
   disconnect: () => Promise<void>;
 };
@@ -44,135 +51,232 @@ export function DesktopSessionProvider({
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>("idle");
   const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [voiceEvents, setVoiceEvents] = useState<VoiceSessionEvent[]>([]);
   const roomRef = useRef<Room | null>(null);
+  const connectPromiseRef = useRef<Promise<void> | null>(null);
+  const connectionStatusRef = useRef<ConnectionStatus>("idle");
   const audioElementsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   useEffect(() => {
     void window.electronAPI.getDeviceId().then(setDeviceId);
   }, []);
 
-  const connect = useCallback(
-    async (authToken: string): Promise<void> => {
-      if (!deviceId) throw new Error("Device ID not yet loaded");
+  const setStatus = useCallback((status: ConnectionStatus): void => {
+    connectionStatusRef.current = status;
+    setConnectionStatus(status);
+  }, []);
 
-      setConnectionStatus("connecting");
-
-      try {
-        const token = await window.electronAPI.registerDevice(authToken);
-
-        const room = new Room({
-          adaptiveStream: false,
-          dynacast: false,
-          // Electron's bundled Chromium rejects the SDP Opus+RED combo livekit-client
-          // emits by default ("BUNDLE codec collision for payload_type=111"), which
-          // prevents the publisher transport from finishing negotiation and blocks the
-          // microphone permission prompt. Disabling RED keeps Opus alone on PT 111.
-          publishDefaults: {
-            red: false,
-            dtx: true,
-          },
-        });
-        roomRef.current = room;
-
-        room.on(RoomEvent.Connected, () => {
-          setConnectionStatus("connected");
-          window.electronAPI.notifyLiveKitConnected();
-        });
-
-        room.on(RoomEvent.Disconnected, () => {
-          setConnectionStatus("idle");
-          window.electronAPI.notifyLiveKitDisconnected();
-        });
-
-        // Auto-play the agent's audio track when subscribed
-        room.on(
-          RoomEvent.TrackSubscribed,
-          (
-            track: RemoteTrack,
-            _publication: RemoteTrackPublication,
-            participant: RemoteParticipant,
-          ) => {
-            if (track.kind !== Track.Kind.Audio) return;
-            const el = track.attach() as HTMLAudioElement;
-            el.autoplay = true;
-            el.style.display = "none";
-            document.body.appendChild(el);
-            audioElementsRef.current.set(participant.identity, el);
-          },
-        );
-
-        room.on(
-          RoomEvent.TrackUnsubscribed,
-          (
-            track: RemoteTrack,
-            _publication: RemoteTrackPublication,
-            participant: RemoteParticipant,
-          ) => {
-            if (track.kind !== Track.Kind.Audio) return;
-            track.detach().forEach((el) => el.remove());
-            audioElementsRef.current.delete(participant.identity);
-          },
-        );
-
-        room.on(
-          RoomEvent.DataReceived,
-          (
-            payload: Uint8Array,
-            _participant?: import("livekit-client").RemoteParticipant,
-            _kind?: DataPacket_Kind,
-          ) => {
-            try {
-              const text = new TextDecoder().decode(payload);
-              const msg = JSON.parse(text) as {
-                type: string;
-                sessionId?: string;
-                fromUserId?: string;
-              };
-              if (
-                msg.type === "bridge:call-request" &&
-                msg.sessionId &&
-                msg.fromUserId
-              ) {
-                window.electronAPI.sendBridgeCallRequest({
-                  sessionId: msg.sessionId,
-                  fromUserId: msg.fromUserId,
-                });
-              }
-            } catch {
-              // ignore malformed messages
-            }
-          },
-        );
-
-        await room.connect(LIVEKIT_URL, token);
-
-        // Publish microphone so the agent can hear the user. Failure here
-        // is non-fatal — the room remains connected and we surface error UI.
-        try {
-          await room.localParticipant.setMicrophoneEnabled(true);
-        } catch (micErr) {
-          console.error("Failed to enable microphone:", micErr);
-        }
-      } catch (err) {
-        setConnectionStatus("error");
-        throw err;
-      }
-    },
-    [deviceId],
-  );
-
-  const disconnect = useCallback(async (): Promise<void> => {
-    if (roomRef.current) {
-      await roomRef.current.disconnect();
-      roomRef.current = null;
-    }
+  const removeAudioElements = useCallback((): void => {
     audioElementsRef.current.forEach((el) => el.remove());
     audioElementsRef.current.clear();
   }, []);
 
+  const connect = useCallback(
+    (authToken: string): Promise<void> => {
+      if (!deviceId) {
+        return Promise.reject(new Error("Device ID not yet loaded"));
+      }
+      if (connectPromiseRef.current) return connectPromiseRef.current;
+      if (roomRef.current && connectionStatusRef.current === "connected") {
+        return Promise.resolve();
+      }
+
+      const connectPromise = (async (): Promise<void> => {
+        setStatus("connecting");
+        let room: Room | null = null;
+
+        try {
+          const token = await window.electronAPI.registerDevice(authToken);
+
+          if (roomRef.current) {
+            await roomRef.current.disconnect();
+            roomRef.current = null;
+            removeAudioElements();
+          }
+
+          room = new Room({
+            adaptiveStream: false,
+            dynacast: false,
+            singlePeerConnection: false,
+            // Electron's bundled Chromium rejects the SDP Opus+RED combo livekit-client
+            // emits by default ("BUNDLE codec collision for payload_type=111"), which
+            // prevents the publisher transport from finishing negotiation and blocks the
+            // microphone permission prompt. Disabling RED keeps Opus alone on PT 111.
+            publishDefaults: {
+              red: false,
+              dtx: true,
+            },
+          });
+          roomRef.current = room;
+
+          room.on(RoomEvent.Connected, () => {
+            setStatus("connected");
+            window.electronAPI.notifyLiveKitConnected();
+          });
+
+          room.on(RoomEvent.Disconnected, () => {
+            if (roomRef.current === room) {
+              roomRef.current = null;
+            }
+            removeAudioElements();
+            setStatus("idle");
+            window.electronAPI.notifyLiveKitDisconnected();
+          });
+
+          // Auto-play the agent's audio track when subscribed
+          room.on(
+            RoomEvent.TrackSubscribed,
+            (
+              track: RemoteTrack,
+              _publication: RemoteTrackPublication,
+              participant: RemoteParticipant,
+            ) => {
+              if (track.kind !== Track.Kind.Audio) return;
+              const el = track.attach() as HTMLAudioElement;
+              el.autoplay = true;
+              el.style.display = "none";
+              document.body.appendChild(el);
+              audioElementsRef.current.set(participant.identity, el);
+            },
+          );
+
+          room.on(
+            RoomEvent.TrackUnsubscribed,
+            (
+              track: RemoteTrack,
+              _publication: RemoteTrackPublication,
+              participant: RemoteParticipant,
+            ) => {
+              if (track.kind !== Track.Kind.Audio) return;
+              track.detach().forEach((el) => el.remove());
+              audioElementsRef.current.delete(participant.identity);
+            },
+          );
+
+          room.on(
+            RoomEvent.DataReceived,
+            (
+              payload: Uint8Array,
+              _participant?: RemoteParticipant,
+              _kind?: DataPacket_Kind,
+            ) => {
+              try {
+                const text = new TextDecoder().decode(payload);
+                const rawMessage: unknown = JSON.parse(text);
+                const bridgeRequest =
+                  BridgeCallRequestSchema.safeParse(rawMessage);
+                if (bridgeRequest.success) {
+                  window.electronAPI.sendBridgeCallRequest({
+                    sessionId: bridgeRequest.data.sessionId,
+                    fromUserId: bridgeRequest.data.fromUserId,
+                  });
+                  return;
+                }
+
+                const toolCall = BridgeToolCallSchema.safeParse(rawMessage);
+                if (toolCall.success) {
+                  const targetRoom = room;
+                  if (!targetRoom) return;
+                  void window.electronAPI
+                    .executeTool(toolCall.data.toolName, toolCall.data.params)
+                    .then((result) => {
+                      const response = new TextEncoder().encode(
+                        JSON.stringify({
+                          type: "bridge:tool-result",
+                          callId: toolCall.data.callId,
+                          result,
+                        }),
+                      );
+                      void targetRoom.localParticipant.publishData(response, {
+                        reliable: true,
+                      });
+                    })
+                    .catch((err: unknown) => {
+                      const response = new TextEncoder().encode(
+                        JSON.stringify({
+                          type: "bridge:tool-result",
+                          callId: toolCall.data.callId,
+                          result: null,
+                          error:
+                            err instanceof Error
+                              ? err.message
+                              : "Desktop tool execution failed",
+                        }),
+                      );
+                      void targetRoom.localParticipant.publishData(response, {
+                        reliable: true,
+                      });
+                    });
+                  return;
+                }
+
+                const voiceEvent =
+                  VoiceSessionEventSchema.safeParse(rawMessage);
+                if (voiceEvent.success) {
+                  setVoiceEvents((events) =>
+                    [
+                      ...events.filter(
+                        (event) => event.id !== voiceEvent.data.id,
+                      ),
+                      voiceEvent.data,
+                    ].slice(-100),
+                  );
+                }
+              } catch {
+                // ignore malformed messages
+              }
+            },
+          );
+
+          await room.connect(LIVEKIT_URL, token);
+
+          // Publish microphone so the agent can hear the user. Failure here
+          // is non-fatal — the room remains connected and we surface error UI.
+          try {
+            await room.localParticipant.setMicrophoneEnabled(true, undefined, {
+              dtx: true,
+              red: false,
+            });
+          } catch (micErr) {
+            console.error("Failed to enable microphone:", micErr);
+          }
+        } catch (err) {
+          if (room && roomRef.current === room) {
+            try {
+              await room.disconnect();
+            } catch {
+              // Room connection cleanup is best-effort after a failed connect.
+            }
+            roomRef.current = null;
+          }
+          removeAudioElements();
+          setStatus("error");
+          throw err;
+        } finally {
+          connectPromiseRef.current = null;
+        }
+      })();
+
+      connectPromiseRef.current = connectPromise;
+      return connectPromise;
+    },
+    [deviceId, removeAudioElements, setStatus],
+  );
+
+  const disconnect = useCallback(async (): Promise<void> => {
+    connectPromiseRef.current = null;
+    setVoiceEvents([]);
+    if (roomRef.current) {
+      await roomRef.current.disconnect();
+      roomRef.current = null;
+    }
+    removeAudioElements();
+    setStatus("idle");
+  }, [removeAudioElements, setStatus]);
+
   return (
     <DesktopSessionContext.Provider
-      value={{ connectionStatus, deviceId, connect, disconnect }}
+      value={{ connectionStatus, deviceId, voiceEvents, connect, disconnect }}
     >
       {children}
     </DesktopSessionContext.Provider>

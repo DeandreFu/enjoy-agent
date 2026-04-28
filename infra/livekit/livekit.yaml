@@ -10,6 +10,14 @@ turn:
   external_tls: false
 keys: {}
 room:
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/vp8
+    - mime: video/h264
+    - mime: video/vp9
+    - mime: video/av1
+    - mime: video/h265
+    - mime: video/rtx
   max_participants: 10
   empty_timeout: 300
   departure_timeout: 20

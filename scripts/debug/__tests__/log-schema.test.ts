@@ -48,6 +48,18 @@ describe("LogLineSchema", () => {
     },
   );
 
+  it("accepts Chromium process stderr as a first-class source", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "2026-04-27T12:00:00.000Z",
+      level: "error",
+      source: "chromium",
+      runId: "01J0KZ7QABCDEF",
+      event: "chromium.stderr",
+      payload: { text: "sdp_offer_answer.cc(424) codec collision" },
+    });
+    expect(result.success).toBe(true);
+  });
+
   it("rejects an invalid level", () => {
     const result = LogLineSchema.safeParse({
       ts: "2026-04-27T12:00:00.000Z",

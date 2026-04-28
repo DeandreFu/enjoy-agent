@@ -100,5 +100,5 @@
   - `docs(debug): document AI coding agent debug system in blogs/`
   - `chore(debug): apply harness to PT=111 and mic-permission bugs (case studies)`
   - `chore(debug): publish ai-debug-harness skill`
-- [x] 10.2 Run `pnpm typecheck && pnpm test && pnpm debug:e2e` once more on a clean checkout; ensure all green  _(verified, runId `01KQ9A4NXVWCWK7A0XG1HFWXH4`)_
+- [x] 10.2 Run `pnpm typecheck && pnpm test && pnpm debug:e2e` once more on a clean checkout; ensure all green _(verified, runId `01KQ9A4NXVWCWK7A0XG1HFWXH4`)_
 - [x] 10.3 Archive the openspec change: `openspec archive ai-debug-harness` once all phases are merged

@@ -20,6 +20,7 @@ export const LogSourceSchema = z.enum([
   "agent",
   "api-gateway",
   "livekit",
+  "chromium",
   "doctor",
   "harness",
 ]);

@@ -1,12 +1,13 @@
 import { useState, useEffect, type JSX } from "react";
-import { Monitor } from "lucide-react";
+import { Activity, MessageSquareText, Monitor } from "lucide-react";
+import { z } from "zod";
+import type { VoiceSessionEvent } from "@voiceagent/voice-protocol";
 import { useDesktopSession } from "@/hooks/useDesktopSession";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -27,9 +28,143 @@ type Props = {
   onSignOut: () => void;
 };
 
+const CONVERSATION_STORAGE_KEY = "voice-session:messages";
+
+const ConversationMessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: z.number(),
+});
+
+const ConversationMessagesSchema = z.array(ConversationMessageSchema);
+const SEMANTIC_DUPLICATE_WINDOW_MS = 2_500;
+
+type ConversationMessage = z.infer<typeof ConversationMessageSchema>;
+
+function latestAgentState(voiceEvents: VoiceSessionEvent[]): string | null {
+  const event = [...voiceEvents]
+    .reverse()
+    .find((item) => item.type === "voice:agent-state");
+  return event?.type === "voice:agent-state" ? event.newState : null;
+}
+
+function eventLabel(event: VoiceSessionEvent): string {
+  switch (event.type) {
+    case "voice:agent-state":
+      return `Agent ${event.newState}`;
+    case "voice:user-state":
+      return `User ${event.newState}`;
+    case "voice:transcript":
+      return event.isFinal
+        ? `Final transcript: ${event.transcript}`
+        : `Live transcript: ${event.transcript}`;
+    case "voice:message":
+      return `${event.role}: ${event.content}`;
+    case "voice:metric":
+      return event.durationMs
+        ? `${event.metricType} ${Math.round(event.durationMs)}ms`
+        : event.metricType;
+    case "voice:error":
+      return `Error: ${event.message}`;
+  }
+}
+
+function normalizedContent(content: string): string {
+  return content.trim().replace(/\s+/g, " ");
+}
+
+function hasRecentSemanticDuplicate(
+  messages: ConversationMessage[],
+  candidate: ConversationMessage,
+): boolean {
+  const normalizedCandidate = normalizedContent(candidate.content);
+  return messages.some(
+    (message) =>
+      message.role === candidate.role &&
+      normalizedContent(message.content) === normalizedCandidate &&
+      Math.abs(message.createdAt - candidate.createdAt) <=
+        SEMANTIC_DUPLICATE_WINDOW_MS,
+  );
+}
+
+function appendConversationMessage(
+  messages: ConversationMessage[],
+  candidate: ConversationMessage,
+): boolean {
+  if (!candidate.content.trim()) return false;
+  if (messages.some((message) => message.id === candidate.id)) return false;
+  if (hasRecentSemanticDuplicate(messages, candidate)) return false;
+  messages.push(candidate);
+  return true;
+}
+
 export function VoiceSession({ onDisconnect }: Props): JSX.Element {
-  const { connectionStatus, deviceId, disconnect } = useDesktopSession();
+  const { connectionStatus, deviceId, disconnect, voiceEvents } =
+    useDesktopSession();
   const [toolEntries, setToolEntries] = useState<ToolExecution[]>([]);
+  const [conversationMessages, setConversationMessages] = useState<
+    ConversationMessage[]
+  >([]);
+
+  useEffect(() => {
+    void window.electronAPI.storeGet(CONVERSATION_STORAGE_KEY).then((value) => {
+      if (!value) return;
+      const parsedJson: unknown = JSON.parse(value);
+      const parsedMessages = ConversationMessagesSchema.safeParse(parsedJson);
+      if (parsedMessages.success) {
+        setConversationMessages(parsedMessages.data.slice(-50));
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const messageEvents = voiceEvents.filter(
+      (event): event is Extract<VoiceSessionEvent, { type: "voice:message" }> =>
+        event.type === "voice:message" && event.role === "assistant",
+    );
+    const transcriptEvents = voiceEvents.filter(
+      (
+        event,
+      ): event is Extract<VoiceSessionEvent, { type: "voice:transcript" }> =>
+        event.type === "voice:transcript" && event.isFinal,
+    );
+    if (messageEvents.length === 0 && transcriptEvents.length === 0) return;
+
+    setConversationMessages((currentMessages) => {
+      const nextMessages = [...currentMessages];
+      let changed = false;
+      transcriptEvents.forEach((event) => {
+        changed =
+          appendConversationMessage(nextMessages, {
+            id: event.id,
+            role: "user",
+            content: event.transcript,
+            createdAt: event.createdAt,
+          }) || changed;
+      });
+      messageEvents.forEach((event) => {
+        changed =
+          appendConversationMessage(nextMessages, {
+            id: event.id,
+            role: event.role,
+            content: event.content,
+            createdAt: event.createdAt,
+          }) || changed;
+      });
+      if (!changed) return currentMessages;
+      return nextMessages
+        .sort((left, right) => left.createdAt - right.createdAt)
+        .slice(-50);
+    });
+  }, [voiceEvents]);
+
+  useEffect(() => {
+    void window.electronAPI.storeSet(
+      CONVERSATION_STORAGE_KEY,
+      JSON.stringify(conversationMessages),
+    );
+  }, [conversationMessages]);
 
   useEffect(() => {
     const load = (): void => {
@@ -60,6 +195,14 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
       : connectionStatus === "error"
         ? ("destructive" as const)
         : ("secondary" as const);
+
+  const agentState = latestAgentState(voiceEvents);
+  const agentStatusText = agentState
+    ? `Agent ${agentState}`
+    : connectionStatus === "connected"
+      ? "Agent listening"
+      : "Agent offline";
+  const runtimeEvents = voiceEvents.slice(-30).reverse();
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
@@ -104,42 +247,103 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
       </header>
 
       {/* Main content — two-column */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Center — VoiceOrb */}
-        <div className="flex flex-1 flex-col items-center justify-center gap-4">
-          <VoiceOrb
-            isActive={connectionStatus === "connected"}
-            size={96}
-            label={
-              connectionStatus === "connected"
-                ? "Talk to your AI assistant"
-                : "Not connected"
-            }
-          />
-          <p className="text-sm text-muted-foreground">
-            {connectionStatus === "connected"
-              ? "Listening — speak to chat with your AI assistant"
-              : connectionStatus === "connecting"
-                ? "Connecting to VoiceAgent…"
-                : "Not connected"}
-          </p>
-        </div>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-border px-6 py-3">
+            <div className="flex items-center gap-3">
+              <VoiceOrb
+                isActive={connectionStatus === "connected"}
+                size={56}
+                label={
+                  connectionStatus === "connected"
+                    ? "Talk to your AI assistant"
+                    : "Not connected"
+                }
+              />
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{agentStatusText}</span>
+                <span className="text-xs text-muted-foreground">
+                  Speak naturally; transcripts, replies, and runtime events
+                  appear below.
+                </span>
+              </div>
+            </div>
+          </div>
 
-        {/* Right sidebar — tool call log */}
-        <aside className="flex w-72 flex-col border-l border-border">
-          <div className="border-b border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-5">
+              {conversationMessages.length === 0 ? (
+                <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                  <MessageSquareText className="h-8 w-8" />
+                  <p className="text-sm">Conversation will appear here.</p>
+                </div>
+              ) : (
+                conversationMessages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={
+                      message.role === "user"
+                        ? "flex justify-end"
+                        : "flex justify-start"
+                    }
+                  >
+                    <div
+                      className={
+                        message.role === "user"
+                          ? "max-w-[78%] rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
+                          : "max-w-[78%] rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground"
+                      }
+                    >
+                      <div className="mb-1 text-[11px] font-medium opacity-70">
+                        {message.role === "user" ? "You" : "VoiceAgent"}
+                      </div>
+                      <p className="whitespace-pre-wrap wrap-break-word leading-6">
+                        {message.content}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+        </main>
+
+        <aside className="flex min-h-0 w-80 flex-col border-l border-border">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
+            <Activity className="h-3.5 w-3.5" />
+            Runtime Log
+          </div>
+
+          <ScrollArea className="min-h-0 flex-1">
+            {runtimeEvents.length === 0 ? (
+              <div className="p-3 text-xs text-muted-foreground">
+                Waiting for voice events…
+              </div>
+            ) : (
+              runtimeEvents.map((event) => (
+                <div key={event.id}>
+                  <div className="flex flex-col gap-1 px-3 py-2">
+                    <span className="text-xs text-foreground">
+                      {eventLabel(event)}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {new Date(event.createdAt).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <Separator />
+                </div>
+              ))
+            )}
+          </ScrollArea>
+
+          <div className="border-y border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
             Tool Executions
           </div>
 
-          <ScrollArea className="flex-1">
+          <ScrollArea className="max-h-60">
             {toolEntries.length === 0 ? (
-              <div className="flex flex-col gap-3 p-3">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-4 w-2/3" />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Waiting for tool activity…
-                </p>
+              <div className="p-3 text-xs text-muted-foreground">
+                No desktop tool calls yet.
               </div>
             ) : (
               toolEntries.map((entry) => (

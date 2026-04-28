@@ -2,10 +2,6 @@ import { app, BrowserWindow, session, systemPreferences } from "electron";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { registerIpcHandlers } from "./main/ipc.js";
-import {
-  initLiveKitManager,
-  destroyLiveKitManager,
-} from "./main/livekit.manager.js";
 import { handleBridgeCallRequest } from "./main/bridge.handler.js";
 import { startLogBridge } from "./debug/log-bridge.js";
 import { createPermissionHandler } from "./main/permissions.js";
@@ -82,9 +78,6 @@ app.whenReady().then(() => {
   // Register all IPC handlers, passing a getter for the current window
   registerIpcHandlers(() => win);
 
-  // Init LiveKit manager: tells renderer to connect once loaded
-  initLiveKitManager(win);
-
   // Forward bridge call-request events from renderer to bridge handler
   win.webContents.on(
     "ipc-message",
@@ -104,7 +97,6 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
-  destroyLiveKitManager();
   if (process.platform !== "darwin") {
     app.quit();
     win = null;
