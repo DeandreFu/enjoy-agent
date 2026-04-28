@@ -20,7 +20,7 @@ showed three structural problems for an AI coding agent:
 Constraints we must respect:
 
 - **Electron security**: `contextIsolation: true`, `nodeIntegration:
-  false` — the renderer→main log bridge must go through `contextBridge`
+false` — the renderer→main log bridge must go through `contextBridge`
   exposed on `window.electronAPI`, never via direct `ipcRenderer`.
 - **Strict TypeScript** and **TDD**: every new module needs a Vitest
   spec written before the implementation, and `any` is banned.
@@ -126,7 +126,7 @@ symptom_log: '{"event":"renderer.console.error","payload":{"text":"BUNDLE group 
 symptom_jq: '.event=="renderer.console.error" and (.payload.text|contains("BUNDLE"))'
 sources: [renderer.ndjson]
 likely_cause: livekit-client emits Opus+RED on PT 111; Electron Chromium SDP rejects.
-fix_pattern: 'In Room options, set publishDefaults.red = false.'
+fix_pattern: "In Room options, set publishDefaults.red = false."
 verified_in_run: <runId>
 ---
 ```
@@ -152,7 +152,7 @@ Code lives under `scripts/debug/` (Node ESM, TS via `tsx`), `apps/desktop-app/el
   re-encodes if the source changes.
 - **[Risk] Playwright `_electron` API is experimental** and may
   break on Electron 34+. **Mitigation**: pin Playwright + Electron
-  versions; the cookbook has a stub entry for "playwright._electron
+  versions; the cookbook has a stub entry for "playwright.\_electron
   fails to launch" that points to the Spectron-style fallback.
 - **[Risk] NDJSON files grow unbounded** during long debugging
   sessions. **Mitigation**: each run gets its own directory; a
@@ -160,7 +160,7 @@ Code lives under `scripts/debug/` (Node ESM, TS via `tsx`), `apps/desktop-app/el
   is `.gitignore`d.
 - **[Risk] The renderer console patch could swallow real errors**
   if the IPC bridge throws. **Mitigation**: the patch wraps the
-  original console method in a try/catch and *always* still calls
+  original console method in a try/catch and _always_ still calls
   the original first, so DevTools (when opened) sees everything.
 - **[Risk] Forwarding renderer console blindly leaks secrets**
   (auth tokens) into log files. **Mitigation**: a deny-list scrub
@@ -207,10 +207,10 @@ phases remain functional on their own.
 
 - Should the harness publish a small HTML report (rendered NDJSON
   timeline) for human review, or is the NDJSON+jq surface enough?
-  *Initial answer*: NDJSON only; defer HTML to a later change.
+  _Initial answer_: NDJSON only; defer HTML to a later change.
 - Should the cookbook auto-grow from harness runs, or require a human
-  PR step to add entries? *Initial answer*: auto-append on ≥2
+  PR step to add entries? _Initial answer_: auto-append on ≥2
   occurrences, keep a `verified: false` flag until a human flips it.
 - Where does Supabase logging fit (it is hosted, not in our process
-  tree)? *Initial answer*: out of scope for this change; the
+  tree)? _Initial answer_: out of scope for this change; the
   cookbook covers Supabase failures via API-gateway response codes.

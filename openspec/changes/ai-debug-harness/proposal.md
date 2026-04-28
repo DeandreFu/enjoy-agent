@@ -77,10 +77,10 @@ the final result.
   `apps/desktop-app/src/e2e/debug/*.spec.ts`, `docs/debug/cookbook.md`,
   `blogs/ai-coding-agent-debug-system/*`.
 - **Modified**: `apps/desktop-app/electron/main.ts` (debug-mode permission
-  + log bridge), `apps/desktop-app/src/main.tsx` (renderer console →
-  bridge), `services/agent/src/index.ts` (NDJSON sink), `services/api-gateway/src/server.ts`
-  (NDJSON sink), root `package.json` (debug scripts), root `turbo.json`
-  (`debug:*` task pipeline), `.gitignore` (`.debug/`).
+  - log bridge), `apps/desktop-app/src/main.tsx` (renderer console →
+    bridge), `services/agent/src/index.ts` (NDJSON sink), `services/api-gateway/src/server.ts`
+    (NDJSON sink), root `package.json` (debug scripts), root `turbo.json`
+    (`debug:*` task pipeline), `.gitignore` (`.debug/`).
 - **Dependencies added (dev only)**: `playwright`, `@playwright/test` (if
   not already pinned in desktop-app), `pino` for NDJSON in Node services
   (already used by Fastify), no new runtime deps.
