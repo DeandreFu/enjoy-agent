@@ -14,9 +14,9 @@ vi.mock("@/hooks/useDesktopSession", () => ({
 describe("VoiceSession", () => {
   it("passes isActive=true to VoiceOrb when connected", () => {
     render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
-    // VoiceOrb renders with aria-label "Listening for voice calls" when active
+    // VoiceOrb renders with the active aria-label when connected
     expect(
-      screen.getByRole("img", { name: "Listening for voice calls" }),
+      screen.getByRole("img", { name: "Talk to your AI assistant" }),
     ).toBeInTheDocument();
   });
 

@@ -112,13 +112,13 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
             size={96}
             label={
               connectionStatus === "connected"
-                ? "Listening for voice calls"
+                ? "Talk to your AI assistant"
                 : "Not connected"
             }
           />
           <p className="text-sm text-muted-foreground">
             {connectionStatus === "connected"
-              ? "Listening for voice calls…"
+              ? "Listening — speak to chat with your AI assistant"
               : connectionStatus === "connecting"
                 ? "Connecting to VoiceAgent…"
                 : "Not connected"}

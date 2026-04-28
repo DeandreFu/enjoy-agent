@@ -7,7 +7,15 @@ import {
   type ReactNode,
   type JSX,
 } from "react";
-import { Room, RoomEvent, DataPacket_Kind } from "livekit-client";
+import {
+  Room,
+  RoomEvent,
+  Track,
+  DataPacket_Kind,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+  type RemoteParticipant,
+} from "livekit-client";
 
 const LIVEKIT_URL = (import.meta.env["VITE_LIVEKIT_URL"] as string) ?? "";
 
@@ -37,6 +45,7 @@ export function DesktopSessionProvider({
     useState<ConnectionStatus>("idle");
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const roomRef = useRef<Room | null>(null);
+  const audioElementsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   useEffect(() => {
     void window.electronAPI.getDeviceId().then(setDeviceId);
@@ -51,7 +60,10 @@ export function DesktopSessionProvider({
       try {
         const token = await window.electronAPI.registerDevice(authToken);
 
-        const room = new Room();
+        const room = new Room({
+          adaptiveStream: false,
+          dynacast: false,
+        });
         roomRef.current = room;
 
         room.on(RoomEvent.Connected, () => {
@@ -63,6 +75,36 @@ export function DesktopSessionProvider({
           setConnectionStatus("idle");
           window.electronAPI.notifyLiveKitDisconnected();
         });
+
+        // Auto-play the agent's audio track when subscribed
+        room.on(
+          RoomEvent.TrackSubscribed,
+          (
+            track: RemoteTrack,
+            _publication: RemoteTrackPublication,
+            participant: RemoteParticipant,
+          ) => {
+            if (track.kind !== Track.Kind.Audio) return;
+            const el = track.attach() as HTMLAudioElement;
+            el.autoplay = true;
+            el.style.display = "none";
+            document.body.appendChild(el);
+            audioElementsRef.current.set(participant.identity, el);
+          },
+        );
+
+        room.on(
+          RoomEvent.TrackUnsubscribed,
+          (
+            track: RemoteTrack,
+            _publication: RemoteTrackPublication,
+            participant: RemoteParticipant,
+          ) => {
+            if (track.kind !== Track.Kind.Audio) return;
+            track.detach().forEach((el) => el.remove());
+            audioElementsRef.current.delete(participant.identity);
+          },
+        );
 
         room.on(
           RoomEvent.DataReceived,
@@ -95,6 +137,14 @@ export function DesktopSessionProvider({
         );
 
         await room.connect(LIVEKIT_URL, token);
+
+        // Publish microphone so the agent can hear the user. Failure here
+        // is non-fatal — the room remains connected and we surface error UI.
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+        } catch (micErr) {
+          console.error("Failed to enable microphone:", micErr);
+        }
       } catch (err) {
         setConnectionStatus("error");
         throw err;
@@ -108,6 +158,8 @@ export function DesktopSessionProvider({
       await roomRef.current.disconnect();
       roomRef.current = null;
     }
+    audioElementsRef.current.forEach((el) => el.remove());
+    audioElementsRef.current.clear();
   }, []);
 
   return (
