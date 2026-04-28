@@ -12,6 +12,7 @@ import { healthRoutes } from "./routes/health.js";
 import { roomRoutes } from "./routes/rooms.js";
 import { bridgeRoutes } from "./routes/bridge.js";
 import { eventsRoutes } from "./routes/events.js";
+import { createDebugSink } from "./lib/debug-sink.js";
 
 export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   const fastify = Fastify({
@@ -22,6 +23,39 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
 
   fastify.setValidatorCompiler(validatorCompiler);
   fastify.setSerializerCompiler(serializerCompiler);
+
+  // Conditional NDJSON debug sink — fan-out fastify request lifecycle to
+  // .debug/logs/<DEBUG_RUN_ID>/api-gateway.ndjson. No-op in production
+  // and when DEBUG_RUN_ID is unset.
+  const debugSink = createDebugSink();
+  if (debugSink) {
+    fastify.addHook("onRequest", async (req) => {
+      debugSink.write("info", "api.request", {
+        method: req.method,
+        url: req.url,
+        reqId: req.id,
+      });
+    });
+    fastify.addHook("onResponse", async (req, reply) => {
+      debugSink.write("info", "api.response", {
+        method: req.method,
+        url: req.url,
+        statusCode: reply.statusCode,
+        reqId: req.id,
+      });
+    });
+    fastify.addHook("onError", async (req, _reply, err) => {
+      debugSink.write("error", "api.error", {
+        method: req.method,
+        url: req.url,
+        message: err.message,
+        reqId: req.id,
+      });
+    });
+    fastify.addHook("onClose", async () => {
+      debugSink.close();
+    });
+  }
 
   await fastify.register(cors, { origin: true });
   await fastify.register(openapiPlugin);

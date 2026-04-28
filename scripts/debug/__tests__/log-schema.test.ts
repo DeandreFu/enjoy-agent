@@ -1,0 +1,83 @@
+/**
+ * Vitest spec for the unified NDJSON log line schema.
+ *
+ * Spec ref: openspec/changes/ai-debug-harness/specs/ai-debug-observability/spec.md
+ *           §"Unified NDJSON log substrate" — every line MUST contain
+ *           ts/level/source/runId/event as non-empty strings.
+ */
+
+import { describe, expect, it } from "vitest";
+import { LogLineSchema } from "../log-schema.js";
+
+describe("LogLineSchema", () => {
+  it("accepts a minimal valid line", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "2026-04-27T12:00:00.000Z",
+      level: "info",
+      source: "agent",
+      runId: "01J0KZ7QABCDEF",
+      event: "agent.started",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts optional correlationId and payload", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "2026-04-27T12:00:00.000Z",
+      level: "warn",
+      source: "renderer",
+      runId: "01J0KZ7QABCDEF",
+      event: "room.connected",
+      correlationId: "desktop:abc-123",
+      payload: { duration_ms: 87 },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it.each(["debug", "info", "warn", "error"] as const)(
+    "accepts level=%s",
+    (level) => {
+      const result = LogLineSchema.safeParse({
+        ts: "2026-04-27T12:00:00.000Z",
+        level,
+        source: "main",
+        runId: "01J0KZ7QABCDEF",
+        event: "x",
+      });
+      expect(result.success).toBe(true);
+    },
+  );
+
+  it("rejects an invalid level", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "2026-04-27T12:00:00.000Z",
+      level: "trace",
+      source: "main",
+      runId: "01J0KZ7QABCDEF",
+      event: "x",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty required fields", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "",
+      level: "info",
+      source: "agent",
+      runId: "",
+      event: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects missing required fields", () => {
+    const result = LogLineSchema.safeParse({
+      ts: "2026-04-27T12:00:00.000Z",
+      level: "info",
+      source: "agent",
+      // runId missing
+      event: "agent.started",
+    });
+    expect(result.success).toBe(false);
+  });
+});
