@@ -90,7 +90,7 @@
 
 ## 10. Commit + archive
 
-- [ ] 10.1 `git add` all new and modified files; group commits per phase using conventional commit messages:
+- [x] 10.1 `git add` all new and modified files; group commits per phase using conventional commit messages:
   - `chore(debug): scaffold AI debug harness directories and scripts`
   - `feat(debug): add NDJSON log substrate and redaction`
   - `feat(desktop-app): bridge renderer console to NDJSON via contextBridge`
@@ -100,5 +100,5 @@
   - `docs(debug): document AI coding agent debug system in blogs/`
   - `chore(debug): apply harness to PT=111 and mic-permission bugs (case studies)`
   - `chore(debug): publish ai-debug-harness skill`
-- [ ] 10.2 Run `pnpm typecheck && pnpm test && pnpm debug:e2e` once more on a clean checkout; ensure all green
-- [ ] 10.3 Archive the openspec change: `openspec archive ai-debug-harness` once all phases are merged
+- [x] 10.2 Run `pnpm typecheck && pnpm test && pnpm debug:e2e` once more on a clean checkout; ensure all green  _(verified, runId `01KQ9A4NXVWCWK7A0XG1HFWXH4`)_
+- [x] 10.3 Archive the openspec change: `openspec archive ai-debug-harness` once all phases are merged
