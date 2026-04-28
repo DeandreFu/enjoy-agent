@@ -9,11 +9,18 @@ import IncomingCall from "./pages/IncomingCall";
 import { VoiceSession } from "./pages/VoiceSession";
 import { ConfigGuide } from "./pages/ConfigGuide";
 import { useBridgeIncoming } from "./hooks/useBridgeIncoming";
+import { DesktopSessionProvider } from "./contexts/DesktopSessionContext";
 import "./App.css";
 
 const queryClient = new QueryClient();
 
-export type Page = "login" | "signup" | "verify-otp" | "dashboard" | "voice" | "incoming-call";
+export type Page =
+  | "login"
+  | "signup"
+  | "verify-otp"
+  | "dashboard"
+  | "voice"
+  | "incoming-call";
 
 /** Returns true when all critical env vars are present and non-placeholder. */
 function isConfigured(): boolean {
@@ -120,7 +127,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AppContent />
+        <DesktopSessionProvider>
+          <AppContent />
+        </DesktopSessionProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
