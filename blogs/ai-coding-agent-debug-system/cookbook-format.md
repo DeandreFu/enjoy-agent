@@ -13,7 +13,7 @@ parses, and matches entries against NDJSON runs via
 id: kebab-case-unique-id
 symptom_jq: 'a jq filter expression that returns truthy on a matching line'
 sources:
-  - renderer        # one of main|renderer|agent|api-gateway|livekit|doctor
+  - renderer        # one of main|renderer|agent|api-gateway|livekit|whisper-api|fish-speech-api|doctor|harness|chromium
 likely_cause: One-sentence diagnosis
 fix_pattern: Concrete fix; cite files and pinned versions
 verified_in_run: null              # or a ULID once a run reproduces+resolves

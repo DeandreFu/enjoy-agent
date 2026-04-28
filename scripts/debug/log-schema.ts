@@ -3,7 +3,7 @@
  *
  * The single source of truth for the unified NDJSON log line schema used by
  * every AI debug harness producer (Electron main + renderer, agent worker,
- * api-gateway, LiveKit collector, harness orchestrator, doctor).
+ * api-gateway, LiveKit/model-service collectors, harness orchestrator, doctor).
  *
  * Spec ref: openspec/changes/ai-debug-harness/specs/ai-debug-observability/spec.md
  *           §"Unified NDJSON log substrate".
@@ -20,6 +20,8 @@ export const LogSourceSchema = z.enum([
   "agent",
   "api-gateway",
   "livekit",
+  "whisper-api",
+  "fish-speech-api",
   "chromium",
   "doctor",
   "harness",

@@ -14,14 +14,9 @@ import { findRepoRoot, resolveRunPaths } from "./paths.js";
 import { matchAgainstRun } from "./cookbook.js";
 import { scanErrorsForRun } from "./scan-errors.js";
 import type { LogLine } from "./log-schema.js";
-
-type StepResult = {
-  name: string;
-  passed: boolean;
-  durationMs: number;
-  logs: Array<{ source: string; line: number }>;
-  error?: string;
-};
+import { ensureDoctorPreflight, type DoctorPreflightResult } from "./doctor-state.js";
+import { collectDockerServiceLogs, stopCollectors } from "./model-service-logs.js";
+import { buildRoiMetrics, type StepResult } from "./report.js";
 
 async function runStep<T>(
   name: string,
@@ -55,6 +50,7 @@ async function runStep<T>(
 
 async function main(): Promise<void> {
   const runId = ulid();
+  const runStartedAt = Date.now();
   const root = findRepoRoot();
   const paths = resolveRunPaths(runId, root);
   fs.mkdirSync(paths.logsDir, { recursive: true });
@@ -77,19 +73,21 @@ async function main(): Promise<void> {
   };
 
   log({ level: "info", event: "harness.run.start", payload: { runId } });
+  const collectors = [
+    collectDockerServiceLogs({ runId, repoRoot: root, source: "livekit", serviceName: "livekit" }),
+    collectDockerServiceLogs({ runId, repoRoot: root, source: "whisper-api", serviceName: "whisper-api" }),
+    collectDockerServiceLogs({ runId, repoRoot: root, source: "fish-speech-api", serviceName: "fish-speech-api" }),
+  ];
 
   const steps: StepResult[] = [];
   let failedAt: string | null = null;
+  let doctorPreflight: DoctorPreflightResult | null = null;
+  let errorHits: Awaited<ReturnType<typeof scanErrorsForRun>> = [];
 
   // 1. Doctor
   const doctor = await runStep("doctor", () => {
-    const res = spawnSync("pnpm", ["debug:doctor"], {
-      cwd: root,
-      env: { ...process.env, DEBUG_RUN_ID: runId },
-      stdio: "inherit",
-    });
-    if (res.status !== 0) throw new Error(`doctor exited ${res.status}`);
-    return null;
+    doctorPreflight = ensureDoctorPreflight(root, runId, "quick");
+    return doctorPreflight;
   });
   steps.push(doctor.result);
   if (!doctor.result.passed) failedAt = "doctor";
@@ -129,9 +127,9 @@ async function main(): Promise<void> {
   // 3. Error scan
   if (!failedAt) {
     const scan = await runStep("log-scan", async () => {
-      const errs = await scanErrorsForRun(runId, root);
-      if (errs.length > 0) {
-        throw new Error(`Found ${errs.length} unwhitelisted error log(s).`);
+      errorHits = await scanErrorsForRun(runId, root);
+      if (errorHits.length > 0) {
+        throw new Error(`Found ${errorHits.length} unwhitelisted error log(s).`);
       }
       return null;
     });
@@ -149,12 +147,22 @@ async function main(): Promise<void> {
   }
 
   const status: "pass" | "fail" = failedAt === null ? "pass" : "fail";
+  stopCollectors(collectors);
   const report = {
     runId,
     status,
     failedAt,
     steps,
     matchedCookbookIds,
+    roi: buildRoiMetrics({
+      runId,
+      steps,
+      doctorPreflight,
+      errorHits,
+      matchedCookbookIds,
+      totalDurationMs: Date.now() - runStartedAt,
+      attempt: Number(process.env["DEBUG_ITERATION_ATTEMPT"] ?? "") || null,
+    }),
   };
   fs.writeFileSync(paths.reportPath, JSON.stringify(report, null, 2));
 

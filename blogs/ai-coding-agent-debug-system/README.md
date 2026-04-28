@@ -41,9 +41,11 @@ The harness gives the agent four guarantees:
         ├─ doctor.ndjson       ├─ main → main.ndjson
         ├─ main.ndjson         ├─ renderer → renderer.ndjson
         ├─ renderer.ndjson     │   (via contextBridge debugLog)
-        ├─ agent.ndjson        ├─ Fastify api-gateway → api-gateway.ndjson
-        ├─ api-gateway.ndjson  └─ docker logs livekit → livekit.ndjson
-        └─ livekit.ndjson
+      ├─ agent.ndjson        ├─ Fastify api-gateway → api-gateway.ndjson
+      ├─ api-gateway.ndjson  └─ docker logs livekit → livekit.ndjson
+      ├─ livekit.ndjson
+      ├─ whisper-api.ndjson
+      └─ fish-speech-api.ndjson
                    │
                    ▼
         scripts/debug/scan-errors.ts ── reads cookbook ──► report.json
@@ -53,9 +55,10 @@ The harness gives the agent four guarantees:
 
 1. Orchestrator generates `runId = ulid()` and exports `DEBUG_RUN_ID`,
    `VITE_DEBUG_RUN_ID`, `DEBUG_FAKE_MEDIA=1`.
-2. Doctor runs synchronous checks (Docker, LiveKit, gateway `/health`, GPU,
-   ports, env files). Each check emits one NDJSON line; non-zero exit aborts
-   the run with `failedAt: "doctor"`.
+2. Doctor runs synchronous checks. `pnpm debug:doctor` is full mode; harness
+   commands may request quick mode and reuse `.debug/state/doctor-latest.json`
+   when it is fresh and input hashes match. Each check emits one NDJSON line;
+   non-zero exit aborts the run with `failedAt: "doctor"`.
 3. Playwright launches Electron with `--use-fake-ui-for-media-stream` and
    `--use-file-for-fake-audio-capture=<utterance.wav>`. The renderer
    `console-bridge` forwards every log via `window.electronAPI.debugLog` →
@@ -68,7 +71,18 @@ The harness gives the agent four guarantees:
    listed source file. Matches are written into `report.json` as
    `matchedCookbookIds`.
 7. The orchestrator emits a final `harness.run.summary` line containing
-   `runId`, `status`, `failedAt?`, `matchedCookbookIds`, and step durations.
+   `runId`, `status`, `failedAt?`, and `matchedCookbookIds`, and writes ROI
+   metrics for preflight, reproduction, scan, total duration, doctor cache
+   state, first failing source, unmatched errors, cookbook matches, and
+   iteration metadata.
+
+## Named repros
+
+`pnpm debug:repro -- desktop-list-files-voice` uses deterministic fixture file
+metadata to exercise the known desktop file-list voice failure class. The report
+records tool-call evidence, speech-shaped response evidence, and Fish Speech
+first-output evidence. Manual audible validation is still required before
+declaring real desktop voice UX complete.
 
 ## Security model
 

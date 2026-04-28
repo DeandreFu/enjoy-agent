@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseCookbook, loadCookbook, runJqAgainstFile } from "../cookbook.js";
+import { parseCookbook, loadCookbook, runJqAgainstFile, matchAgainstRun } from "../cookbook.js";
 
 let tmpRoot: string;
 
@@ -90,5 +90,40 @@ describe("runJqAgainstFile", () => {
     );
     expect(runJqAgainstFile('.event == "x"', file)).toBe(true);
     expect(runJqAgainstFile('.event == "missing"', file)).toBe(false);
+  });
+});
+
+describe("matchAgainstRun", () => {
+  it("matches TTS list-response stalls from agent and Fish Speech evidence", async () => {
+    const which = (() => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require("node:child_process").execSync("which jq", { stdio: "ignore" });
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    if (!which) return;
+
+    fs.mkdirSync(path.join(tmpRoot, "docs", "debug"), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, ".debug", "logs", "run-1"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpRoot, "docs", "debug", "cookbook.md"),
+      `---\nid: tts-list-response-stall\nsymptom_jq: '((.payload.text // .payload.message // "") | test("TTS stream stalled after producing audio|multi-segment|digit-heavy|numbered list|list-shaped")) or ((.event // "") == "agent.tts.stalled") or ((.event // "") == "fish-speech-api.tts.stall")'\nsources:\n  - agent\n  - fish-speech-api\nlikely_cause: c\nfix_pattern: shape tool results into short speech-ready summaries\nverified_in_run: null\n---\n\nbody\n`,
+    );
+    fs.writeFileSync(
+      path.join(tmpRoot, ".debug", "logs", "run-1", "agent.ndjson"),
+      `${JSON.stringify({ event: "agent.tts.stalled", level: "error", payload: { message: "TTS stream stalled after producing audio" } })}\n`,
+    );
+    fs.writeFileSync(
+      path.join(tmpRoot, ".debug", "logs", "run-1", "fish-speech-api.ndjson"),
+      `${JSON.stringify({ event: "fish-speech-api.tts.stall", level: "error", payload: { text: "multi-segment numbered list synthesis" } })}\n`,
+    );
+
+    const matches = await matchAgainstRun("run-1", tmpRoot);
+
+    expect(matches.map((match) => match.id)).toContain("tts-list-response-stall");
+    expect(matches[0]?.matchedSources.sort()).toEqual(["agent", "fish-speech-api"]);
   });
 });

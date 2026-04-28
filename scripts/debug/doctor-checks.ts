@@ -16,6 +16,7 @@ import { execSync } from "node:child_process";
 import yaml from "js-yaml";
 import { z } from "zod";
 import { findRepoRoot } from "./paths.js";
+import type { DoctorMode } from "./doctor-state.js";
 
 export type CheckResult = {
   name: string;
@@ -317,21 +318,25 @@ export async function checkSupabase(): Promise<CheckResult> {
   }
 }
 
-export async function runChecks(): Promise<CheckResult[]> {
+export async function runChecks(mode: DoctorMode = "full"): Promise<CheckResult[]> {
   const root = findRepoRoot();
   loadRootEnv(root);
   const results: CheckResult[] = [];
   results.push(checkDockerDaemon());
+  results.push(checkEnvFiles(root));
+  results.push(checkDesktopLiveKitUrl(root));
+  if (mode === "quick") return results;
+
   results.push(checkLiveKitContainer());
   results.push(checkLiveKitNodeIp(root));
   results.push(checkLiveKitCodecs(root));
   results.push(await checkApiGatewayHealth());
+  if (mode === "voice") return results;
+
   results.push(await checkSupabase());
   results.push(checkGpu());
   for (const port of [7880, 5173, 3010]) {
     results.push(await checkPortFreeAsync(port));
   }
-  results.push(checkEnvFiles(root));
-  results.push(checkDesktopLiveKitUrl(root));
   return results;
 }

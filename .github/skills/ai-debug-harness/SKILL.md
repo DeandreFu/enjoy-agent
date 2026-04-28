@@ -24,8 +24,12 @@ Load and follow this skill when ANY of these are true:
 
 You MUST follow this loop until the user task is fully resolved:
 
-1. **Preflight** — `pnpm debug:doctor`. If any check has `ok: false`, fix
-   the misconfiguration and re-run. Do NOT proceed until doctor passes.
+1. **Preflight** — prefer recent successful doctor evidence when available.
+   Use `.debug/state/doctor-latest.json` if it is fresh, successful, covers the
+   requested mode, and its input hash still matches. Otherwise run
+   `pnpm debug:doctor` for full checks or let `debug:e2e`/`debug:repro` request
+   compact quick preflight. If any check has `ok: false`, fix the
+   misconfiguration and re-run. Do NOT proceed until doctor passes.
 2. **Reproduce** — `pnpm debug:e2e` (or `pnpm debug:repro -- <scenario>`).
    This produces a `runId` and a directory `.debug/logs/<runId>/`.
 3. **Read the run** — open `.debug/runs/<runId>/report.json`. Note the
@@ -34,7 +38,7 @@ You MUST follow this loop until the user task is fully resolved:
    read the entry in `docs/debug/cookbook.md` and apply its `fix_pattern`.
 5. **If no match** — read the FIRST line with `level: "error"` in the
    per-source NDJSON files (preference: doctor → main → renderer → agent →
-   api-gateway → livekit). Diagnose, fix, then **append a new cookbook
+   api-gateway → livekit → whisper-api → fish-speech-api). Diagnose, fix, then **append a new cookbook
    entry** capturing the cause. Use `appendNewEntry()` from
    `scripts/debug/cookbook.ts` or hand-author the frontmatter block.
 6. **Re-run** the harness. If green, set the matching entry's
@@ -68,9 +72,9 @@ clean run reproduces+resolves the issue).
 
 | Command             | Purpose                                                  |
 | ------------------- | -------------------------------------------------------- |
-| `pnpm debug:doctor` | Synchronous preflight (Docker, LiveKit, GPU, ports, env) |
+| `pnpm debug:doctor` | Full synchronous preflight (Docker, LiveKit, GPU, ports, env) |
 | `pnpm debug:e2e`    | Full Playwright Electron E2E with NDJSON capture         |
-| `pnpm debug:repro`  | Re-run a specific scenario by name                       |
+| `pnpm debug:repro`  | Re-run a specific scenario by name and write `report.json` |
 | `pnpm debug:bisect` | `git bisect run pnpm debug:e2e` between two refs         |
 | `pnpm debug:clean`  | Prune `.debug/` directories older than 7 days            |
 
@@ -81,3 +85,6 @@ clean run reproduces+resolves the issue).
 - NEVER set `expected: true` on a cookbook entry to silence a real error.
 - NEVER commit anything under `.debug/` (it is gitignored).
 - ALWAYS run `pnpm typecheck && pnpm test` before declaring a fix done.
+- Keep user-facing debug summaries compact: report the run id, failed step,
+  first failing source, unmatched error count, and cookbook ids instead of
+  pasting full NDJSON logs unless the user asks.

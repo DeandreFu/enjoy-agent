@@ -60,6 +60,20 @@ describe("LogLineSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it.each(["whisper-api", "fish-speech-api"] as const)(
+    "accepts model service source=%s",
+    (source) => {
+      const result = LogLineSchema.safeParse({
+        ts: "2026-04-27T12:00:00.000Z",
+        level: "info",
+        source,
+        runId: "01J0KZ7QABCDEF",
+        event: `${source}.line`,
+      });
+      expect(result.success).toBe(true);
+    },
+  );
+
   it("rejects an invalid level", () => {
     const result = LogLineSchema.safeParse({
       ts: "2026-04-27T12:00:00.000Z",

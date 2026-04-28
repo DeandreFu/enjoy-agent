@@ -26,6 +26,8 @@ const SOURCES = [
   "agent",
   "api-gateway",
   "livekit",
+  "whisper-api",
+  "fish-speech-api",
   "chromium",
   "harness",
   "doctor",

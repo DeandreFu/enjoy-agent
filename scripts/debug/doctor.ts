@@ -17,13 +17,15 @@ import { runChecks } from "./doctor-checks.js";
 import { createSink } from "./ndjson-sink.js";
 import { findRepoRoot } from "./paths.js";
 import type { LogLine } from "./log-schema.js";
+import { buildDoctorState, parseDoctorMode, writeDoctorState } from "./doctor-state.js";
 
 async function main(): Promise<void> {
   const runId = process.env["DEBUG_RUN_ID"] ?? ulid();
+  const mode = parseDoctorMode(process.argv.slice(2));
   const root = findRepoRoot();
   const sink = createSink({ runId, source: "doctor", root: `${root}/.debug` });
 
-  const results = await runChecks();
+  const results = await runChecks(mode);
   let failed = 0;
   for (const r of results) {
     const line: LogLine = {
@@ -46,6 +48,7 @@ async function main(): Promise<void> {
     runId,
     event: "doctor.summary",
     payload: {
+      mode,
       passed: results.length - failed,
       failed,
       total: results.length,
@@ -53,6 +56,10 @@ async function main(): Promise<void> {
   };
   sink.write(summary);
   process.stdout.write(`${JSON.stringify(summary)}\n`);
+
+  if (failed === 0) {
+    writeDoctorState(root, buildDoctorState(root, mode, results));
+  }
 
   await sink.close();
   process.exit(failed === 0 ? 0 : 1);
