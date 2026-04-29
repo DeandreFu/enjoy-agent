@@ -3,7 +3,17 @@
   $schema: "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   appId: "app.voiceagent.desktop",
   asar: true,
+  npmRebuild: false,
   productName: "VoiceAgent",
+  executableName: "voiceagent",
+  extraMetadata: {
+    description: "Desktop voice agent client for LiveKit-based AI workflows",
+    homepage: "https://github.com/voiceagent/enjoy-agent",
+    author: {
+      name: "VoiceAgent Maintainers",
+      email: "maintainers@voiceagent.local",
+    },
+  },
   publish: [
     {
       provider: "github",
@@ -40,7 +50,13 @@
     deleteAppDataOnUninstall: false,
   },
   linux: {
+    category: "Utility",
+    maintainer: "VoiceAgent Maintainers <maintainers@voiceagent.local>",
     target: [
+      {
+        target: "deb",
+        arch: ["x64"],
+      },
       {
         target: "AppImage",
         arch: ["x64"],

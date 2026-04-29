@@ -15,6 +15,7 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "debug:doctor": "tsx scripts/debug/doctor.ts",
     "debug:e2e": "tsx scripts/debug/run-e2e.ts",
+    "debug:desktop-install-smoke": "tsx scripts/debug/desktop-install-smoke.ts",
     "debug:repro": "tsx scripts/debug/repro.ts",
     "debug:bisect": "tsx scripts/debug/bisect.ts",
     "debug:clean": "tsx scripts/debug/clean.ts"

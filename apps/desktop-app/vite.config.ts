@@ -30,12 +30,6 @@ export default defineConfig({
               "@voiceagent/voice-protocol": voiceProtocolSource,
             },
           },
-          build: {
-            rollupOptions: {
-              // electron-store v10+ is ESM-only; must not be bundled into CJS main
-              external: ["electron-store"],
-            },
-          },
         },
       },
       preload: {
