@@ -50,6 +50,54 @@ export const BridgeToolResultSchema = z.object({
   error: z.string().optional(),
 });
 
+export const ToolRiskLevelSchema = z.enum(["low", "medium", "high"]);
+export const ToolConsentRequirementSchema = z.enum(["none", "confirm"]);
+export const ToolAuditModeSchema = z.enum(["metadata", "summary", "full"]);
+
+export const ToolConfirmationRequestSchema = z.object({
+  id: z.string(),
+  toolName: z.string(),
+  riskLevel: ToolRiskLevelSchema,
+  reason: z.string(),
+  paramsPreview: z.string(),
+  createdAt: z.number(),
+  expiresAt: z.number(),
+});
+
+export const ToolConfirmationResponseSchema = z.object({
+  id: z.string(),
+  approved: z.boolean(),
+  respondedAt: z.number().optional(),
+});
+
+export const ToolResultEnvelopeSchema = z.object({
+  speech: z.string(),
+  fullResult: z.unknown(),
+  audit: z.object({
+    truncated: z.boolean(),
+    speechTruncated: z.boolean(),
+    fullResultTruncated: z.boolean(),
+    originalFullResultLength: z.number().int().nonnegative(),
+    speechBudget: z.number().int().positive(),
+    fullResultBudget: z.number().int().positive(),
+  }),
+});
+
+export const ToolAuditEntrySchema = z.object({
+  id: z.number().int().positive().optional(),
+  toolName: z.string(),
+  riskLevel: ToolRiskLevelSchema,
+  decision: z.enum(["allowed", "denied", "failed"]),
+  auditMode: ToolAuditModeSchema,
+  summary: z.string(),
+  params: z.string(),
+  result: z.string().nullable(),
+  error: z.string().nullable(),
+  timestamp: z.number(),
+  durationMs: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+});
+
 export const BridgeMessageSchema = z.discriminatedUnion("type", [
   BridgeCallRequestSchema,
   BridgeCallAcceptedSchema,
@@ -60,6 +108,14 @@ export const BridgeMessageSchema = z.discriminatedUnion("type", [
 ]);
 
 export type BridgeMessageParsed = z.infer<typeof BridgeMessageSchema>;
+export type ToolConfirmationRequest = z.infer<
+  typeof ToolConfirmationRequestSchema
+>;
+export type ToolConfirmationResponse = z.infer<
+  typeof ToolConfirmationResponseSchema
+>;
+export type ToolResultEnvelope = z.infer<typeof ToolResultEnvelopeSchema>;
+export type ToolAuditEntry = z.infer<typeof ToolAuditEntrySchema>;
 
 const VoiceEventBaseSchema = z.object({
   id: z.string(),

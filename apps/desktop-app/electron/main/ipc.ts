@@ -1,7 +1,12 @@
 import { BrowserWindow, ipcMain } from "electron";
 import Store from "electron-store";
 import { IPC } from "@voiceagent/shared-types";
-import { executeTool, getRecentExecutions } from "./tool.executor.js";
+import {
+  executeTool,
+  getPendingToolConfirmations,
+  getRecentExecutions,
+  respondToToolConfirmation,
+} from "./tool.executor.js";
 import { registerDevice, handleConnected } from "./livekit.manager.js";
 import { getDeviceId } from "./device.js";
 
@@ -50,6 +55,20 @@ export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
   ipcMain.handle("tool:get-history", (_event, limit?: number) => {
     return getRecentExecutions(limit);
   });
+
+  ipcMain.handle("tool:confirmations:list", () => {
+    return getPendingToolConfirmations();
+  });
+
+  ipcMain.handle(
+    IPC.TOOL_CONFIRM,
+    (
+      _event,
+      response: { id: string; approved: boolean; respondedAt?: number },
+    ) => {
+      return respondToToolConfirmation(response);
+    },
+  );
 
   // --- Bridge ---
   ipcMain.handle(IPC.BRIDGE_ACCEPT, async (_event, sessionId: string) => {

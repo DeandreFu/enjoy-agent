@@ -1,3 +1,8 @@
+import type {
+  ToolAuditEntry,
+  ToolConfirmationRequest,
+} from "@voiceagent/voice-protocol";
+
 // Type declarations for window.electronAPI (exposed via contextBridge in preload.ts)
 export interface ElectronAPI {
   // Device
@@ -13,11 +18,20 @@ export interface ElectronAPI {
     toolName: string,
     params: Record<string, unknown>,
   ) => Promise<unknown>;
-  getToolHistory: (limit?: number) => Promise<ToolExecution[]>;
+  getToolHistory: (limit?: number) => Promise<ToolAuditEntry[]>;
+  getPendingToolConfirmations: () => Promise<ToolConfirmationRequest[]>;
+  respondToToolConfirmation: (response: {
+    id: string;
+    approved: boolean;
+    respondedAt?: number;
+  }) => Promise<boolean>;
 
   // Event listeners (main → renderer)
   onBridgeIncoming: (
     callback: (payload: BridgeIncomingPayload) => void,
+  ) => void;
+  onToolConfirmationRequest: (
+    callback: (payload: ToolConfirmationRequest) => void,
   ) => void;
   onVoiceStatus: (callback: (status: string) => void) => void;
   onLiveKitConnect: (
@@ -51,14 +65,7 @@ export type BridgeIncomingPayload =
   | { type: "rejected"; sessionId: string }
   | { type: "ended"; sessionId: string };
 
-export type ToolExecution = {
-  id: number;
-  tool_name: string;
-  params: string;
-  result: string | null;
-  error: string | null;
-  executed_at: number;
-};
+export type ToolExecution = ToolAuditEntry;
 
 export type ListFilesResult = {
   directory: string;

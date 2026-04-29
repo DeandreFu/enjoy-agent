@@ -29,17 +29,28 @@ describe("createDesktopTools", () => {
 
   it("returns a short speech-ready summary while preserving full file details", async () => {
     const callTool = vi.fn().mockResolvedValue({
-      directory: "Desktop",
-      totalEntries: 14,
-      entries: [
-        { name: "20230802-194701.jpg", isDirectory: false },
-        { name: "apikey.md", isDirectory: false },
-        { name: "Archive.zip", isDirectory: false },
-        { name: "Docker", isDirectory: true },
-        { name: "llamafile.jpg", isDirectory: false },
-      ],
-      omittedEntries: 9,
-      truncated: true,
+      speech: "Listed 14 entries in Desktop.",
+      fullResult: {
+        directory: "Desktop",
+        totalEntries: 14,
+        entries: [
+          { name: "20230802-194701.jpg", isDirectory: false },
+          { name: "apikey.md", isDirectory: false },
+          { name: "Archive.zip", isDirectory: false },
+          { name: "Docker", isDirectory: true },
+          { name: "llamafile.jpg", isDirectory: false },
+        ],
+        omittedEntries: 9,
+        truncated: true,
+      },
+      audit: {
+        truncated: false,
+        speechTruncated: false,
+        fullResultTruncated: false,
+        originalFullResultLength: 200,
+        speechBudget: 180,
+        fullResultBudget: 4000,
+      },
     });
     const tools = createDesktopTools({ callTool } as BridgeProcessor);
     const listFilesTool = tools["desktop_list_files"];
@@ -59,6 +70,30 @@ describe("createDesktopTools", () => {
           { name: "llamafile.jpg", isDirectory: false },
         ],
       },
+    });
+  });
+
+  it("preserves desktop speech envelopes for read tools", async () => {
+    const callTool = vi.fn().mockResolvedValue({
+      speech: "Read README.md.",
+      fullResult: "# README",
+      audit: {
+        truncated: false,
+        speechTruncated: false,
+        fullResultTruncated: false,
+        originalFullResultLength: 10,
+        speechBudget: 240,
+        fullResultBudget: 8000,
+      },
+    });
+    const tools = createDesktopTools({ callTool } as BridgeProcessor);
+    const readFileTool = tools["desktop_read_file"];
+
+    await expect(
+      readFileTool.execute({ path: "README.md" }, {}),
+    ).resolves.toMatchObject({
+      speech: "Read README.md.",
+      fullResult: "# README",
     });
   });
 });

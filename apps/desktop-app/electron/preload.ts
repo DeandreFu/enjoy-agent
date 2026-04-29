@@ -1,6 +1,8 @@
 import { ipcRenderer, contextBridge } from "electron";
 import { IPC } from "@voiceagent/shared-types";
 
+const TOOL_CONFIRMATION_REQUEST_CHANNEL = "tool:confirmation-request";
+
 // Expose a typed, safe API to the renderer process via contextBridge
 // nodeIntegration: false, contextIsolation: true — never expose ipcRenderer directly
 contextBridge.exposeInMainWorld("electronAPI", {
@@ -25,9 +27,24 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getToolHistory: (limit?: number): Promise<unknown[]> =>
     ipcRenderer.invoke("tool:get-history", limit),
 
+  getPendingToolConfirmations: (): Promise<unknown[]> =>
+    ipcRenderer.invoke("tool:confirmations:list"),
+
+  respondToToolConfirmation: (response: {
+    id: string;
+    approved: boolean;
+    respondedAt?: number;
+  }): Promise<boolean> => ipcRenderer.invoke(IPC.TOOL_CONFIRM, response),
+
   // Events from main to renderer
   onBridgeIncoming: (callback: (payload: unknown) => void) => {
     ipcRenderer.on(IPC.BRIDGE_INCOMING, (_event, payload) => callback(payload));
+  },
+
+  onToolConfirmationRequest: (callback: (payload: unknown) => void) => {
+    ipcRenderer.on(TOOL_CONFIRMATION_REQUEST_CHANNEL, (_event, payload) =>
+      callback(payload),
+    );
   },
 
   onVoiceStatus: (callback: (status: string) => void) => {

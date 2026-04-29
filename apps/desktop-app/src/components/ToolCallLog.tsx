@@ -1,21 +1,13 @@
 import { useState, useEffect } from "react";
-
-type ToolExecution = {
-  id: number;
-  tool_name: string;
-  params: string;
-  result: string | null;
-  error: string | null;
-  executed_at: number;
-};
+import type { ToolAuditEntry } from "@voiceagent/voice-protocol";
 
 export function ToolCallLog(): JSX.Element {
-  const [executions, setExecutions] = useState<ToolExecution[]>([]);
+  const [executions, setExecutions] = useState<ToolAuditEntry[]>([]);
 
   useEffect(() => {
     const load = (): void => {
       void window.electronAPI.getToolHistory(20).then((rows) => {
-        setExecutions(rows as ToolExecution[]);
+        setExecutions(rows);
       });
     };
     load();
@@ -25,38 +17,33 @@ export function ToolCallLog(): JSX.Element {
 
   if (executions.length === 0) {
     return (
-      <div style={{ color: "#9ca3af", fontSize: 13, padding: 16 }}>
+      <div className="p-4 text-sm text-muted-foreground">
         No tool executions yet.
       </div>
     );
   }
 
   return (
-    <div style={{ fontFamily: "monospace", fontSize: 12 }}>
+    <div className="font-mono text-xs">
       {executions.map((ex) => (
         <div
-          key={ex.id}
-          style={{
-            borderBottom: "1px solid #e5e7eb",
-            padding: "6px 12px",
-            backgroundColor: ex.error ? "#fef2f2" : "#f9fafb",
-          }}
+          key={ex.id ?? `${ex.toolName}-${ex.timestamp}`}
+          className="border-b border-border px-3 py-2"
         >
           <div
-            style={{
-              fontWeight: "bold",
-              color: ex.error ? "#dc2626" : "#1f2937",
-            }}
+            className={
+              ex.error
+                ? "font-bold text-destructive"
+                : "font-bold text-foreground"
+            }
           >
-            {ex.tool_name}
+            {ex.toolName} · {ex.decision}
           </div>
-          <div style={{ color: "#6b7280", marginTop: 2 }}>
-            {new Date(ex.executed_at).toLocaleTimeString()}
+          <div className="mt-0.5 text-muted-foreground">
+            {new Date(ex.timestamp).toLocaleTimeString()}
           </div>
           {ex.error && (
-            <div style={{ color: "#dc2626", marginTop: 2 }}>
-              Error: {ex.error}
-            </div>
+            <div className="mt-0.5 text-destructive">Error: {ex.error}</div>
           )}
         </div>
       ))}

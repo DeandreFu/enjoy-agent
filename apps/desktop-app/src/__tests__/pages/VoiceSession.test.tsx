@@ -1,7 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { VoiceSessionEvent } from "@voiceagent/voice-protocol";
 import { VoiceSession } from "../../pages/VoiceSession";
+import { mockElectronAPI } from "../setupTests";
 
 const mockState = vi.hoisted(() => ({
   voiceEvents: [
@@ -61,6 +62,11 @@ vi.mock("@/hooks/useDesktopSession", () => ({
 describe("VoiceSession", () => {
   beforeEach(() => {
     mockState.voiceEvents = mockState.voiceEvents.slice(0, 5);
+    vi.clearAllMocks();
+    mockElectronAPI.getToolHistory.mockResolvedValue([]);
+    mockElectronAPI.getPendingToolConfirmations.mockResolvedValue([]);
+    mockElectronAPI.respondToToolConfirmation.mockResolvedValue(true);
+    mockElectronAPI.storeGet.mockResolvedValue(null);
   });
 
   it("passes isActive=true to VoiceOrb when connected", () => {
@@ -148,5 +154,63 @@ describe("VoiceSession", () => {
       screen.getByText("这个操作遇到了问题，需要你决定怎么处理。"),
     ).toBeInTheDocument();
     expect(screen.getByText("Recoverable tool failure")).toBeInTheDocument();
+  });
+
+  it("approves pending desktop tool confirmations", async () => {
+    mockElectronAPI.getPendingToolConfirmations.mockResolvedValue([
+      {
+        id: "confirm-1",
+        toolName: "write_file",
+        riskLevel: "high",
+        reason: "Writes content to a workspace file.",
+        paramsPreview: '{"path":"notes.md"}',
+        createdAt: 1777359234000,
+        expiresAt: 1777359264000,
+      },
+    ]);
+
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
+
+    expect(await screen.findByText("Approve Desktop Tool")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /approve/i }));
+
+    expect(mockElectronAPI.respondToToolConfirmation).toHaveBeenCalledWith({
+      id: "confirm-1",
+      approved: true,
+      respondedAt: expect.any(Number),
+    });
+  });
+
+  it("denies incoming desktop tool confirmations", async () => {
+    let confirmationCallback: ((payload: unknown) => void) | null = null;
+    mockElectronAPI.onToolConfirmationRequest.mockImplementation((callback) => {
+      confirmationCallback = callback;
+    });
+
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
+    await vi.waitFor(() => {
+      expect(confirmationCallback).not.toBeNull();
+    });
+
+    await act(async () => {
+      confirmationCallback?.({
+        id: "confirm-2",
+        toolName: "delete_file",
+        riskLevel: "high",
+        reason: "Deletes a workspace file.",
+        paramsPreview: '{"path":"notes.md"}',
+        createdAt: 1777359234000,
+        expiresAt: 1777359264000,
+      });
+    });
+
+    expect(await screen.findByText("delete_file")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /deny/i }));
+
+    expect(mockElectronAPI.respondToToolConfirmation).toHaveBeenCalledWith({
+      id: "confirm-2",
+      approved: false,
+      respondedAt: expect.any(Number),
+    });
   });
 });

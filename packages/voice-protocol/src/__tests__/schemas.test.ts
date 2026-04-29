@@ -5,6 +5,10 @@ import {
   BridgeToolCallSchema,
   BridgeToolResultSchema,
   BridgeHangupSchema,
+  ToolAuditEntrySchema,
+  ToolConfirmationRequestSchema,
+  ToolConfirmationResponseSchema,
+  ToolResultEnvelopeSchema,
   VoiceClarificationSchema,
   VoiceRecoverableFailureSchema,
   VoiceSessionEventSchema,
@@ -84,6 +88,84 @@ describe("BridgeMessageSchema (discriminated union)", () => {
   it("rejects unknown type", () => {
     const result = BridgeMessageSchema.safeParse({ type: "unknown:msg" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("Tool confirmation schemas", () => {
+  it("parses pending confirmation requests and responses", () => {
+    expect(
+      ToolConfirmationRequestSchema.safeParse({
+        id: "confirm-1",
+        toolName: "run_llm_on_file",
+        riskLevel: "high",
+        reason: "This tool can send local file content to an LLM.",
+        paramsPreview: '{"path":"README.md"}',
+        createdAt: 1777359234000,
+        expiresAt: 1777359264000,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ToolConfirmationResponseSchema.safeParse({
+        id: "confirm-1",
+        approved: true,
+        respondedAt: 1777359235000,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects invalid risk levels", () => {
+    const result = ToolConfirmationRequestSchema.safeParse({
+      id: "confirm-1",
+      toolName: "run_llm_on_file",
+      riskLevel: "critical",
+      reason: "bad risk",
+      paramsPreview: "{}",
+      createdAt: 1777359234000,
+      expiresAt: 1777359264000,
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("ToolResultEnvelopeSchema", () => {
+  it("parses bounded speech and full result metadata", () => {
+    expect(
+      ToolResultEnvelopeSchema.safeParse({
+        speech: "Read README.md.",
+        fullResult: { preview: "Readme" },
+        audit: {
+          truncated: true,
+          speechTruncated: false,
+          fullResultTruncated: true,
+          originalFullResultLength: 2400,
+          speechBudget: 240,
+          fullResultBudget: 1024,
+        },
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("ToolAuditEntrySchema", () => {
+  it("parses persisted audit records", () => {
+    expect(
+      ToolAuditEntrySchema.safeParse({
+        id: 1,
+        toolName: "list_files",
+        riskLevel: "low",
+        decision: "allowed",
+        auditMode: "summary",
+        summary: "Listed 3 entries.",
+        params: "{}",
+        result: '{"totalEntries":3}',
+        error: null,
+        timestamp: 1777359234000,
+        durationMs: 12,
+        truncated: false,
+      }).success,
+    ).toBe(true);
   });
 });
 

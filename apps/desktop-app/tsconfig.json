@@ -20,7 +20,10 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@voiceagent/voice-protocol": [
+        "../../packages/voice-protocol/src/index.ts"
+      ]
     }
   },
   "include": ["src", "electron"],

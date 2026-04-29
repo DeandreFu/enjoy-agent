@@ -1,11 +1,31 @@
 import { useState, useEffect, type JSX } from "react";
-import { Activity, MessageSquareText, Monitor } from "lucide-react";
+import {
+  Activity,
+  Check,
+  MessageSquareText,
+  Monitor,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import { z } from "zod";
-import type { VoiceSessionEvent } from "@voiceagent/voice-protocol";
+import {
+  ToolConfirmationRequestSchema,
+  type ToolAuditEntry,
+  type ToolConfirmationRequest,
+  type VoiceSessionEvent,
+} from "@voiceagent/voice-protocol";
 import { useDesktopSession } from "@/hooks/useDesktopSession";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -13,15 +33,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-
-type ToolExecution = {
-  id: number;
-  tool_name: string;
-  params: string;
-  result: string | null;
-  error: string | null;
-  executed_at: number;
-};
 
 type Props = {
   onDisconnect: () => void;
@@ -107,10 +118,29 @@ function appendConversationMessage(
   return true;
 }
 
+function riskBadgeVariant(
+  riskLevel: ToolAuditEntry["riskLevel"],
+): "default" | "secondary" | "destructive" {
+  if (riskLevel === "high") return "destructive";
+  if (riskLevel === "medium") return "secondary";
+  return "default";
+}
+
+function auditDecisionVariant(
+  decision: ToolAuditEntry["decision"],
+): "default" | "secondary" | "destructive" {
+  if (decision === "failed") return "destructive";
+  if (decision === "denied") return "secondary";
+  return "default";
+}
+
 export function VoiceSession({ onDisconnect }: Props): JSX.Element {
   const { connectionStatus, deviceId, disconnect, voiceEvents } =
     useDesktopSession();
-  const [toolEntries, setToolEntries] = useState<ToolExecution[]>([]);
+  const [toolEntries, setToolEntries] = useState<ToolAuditEntry[]>([]);
+  const [confirmationRequests, setConfirmationRequests] = useState<
+    ToolConfirmationRequest[]
+  >([]);
   const [conversationMessages, setConversationMessages] = useState<
     ConversationMessage[]
   >([]);
@@ -216,7 +246,7 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
   useEffect(() => {
     const load = (): void => {
       void window.electronAPI.getToolHistory(20).then((rows) => {
-        setToolEntries(rows as ToolExecution[]);
+        setToolEntries(rows);
       });
     };
     load();
@@ -224,9 +254,41 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const upsertRequest = (request: ToolConfirmationRequest): void => {
+      setConfirmationRequests((requests) => [
+        ...requests.filter((item) => item.id !== request.id),
+        request,
+      ]);
+    };
+
+    void window.electronAPI
+      .getPendingToolConfirmations()
+      .then((requests) => setConfirmationRequests(requests));
+
+    window.electronAPI.onToolConfirmationRequest((payload) => {
+      const parsedRequest = ToolConfirmationRequestSchema.safeParse(payload);
+      if (parsedRequest.success) upsertRequest(parsedRequest.data);
+    });
+  }, []);
+
   const handleDisconnect = async (): Promise<void> => {
     await disconnect();
     onDisconnect();
+  };
+
+  const handleToolConfirmation = async (
+    request: ToolConfirmationRequest,
+    approved: boolean,
+  ): Promise<void> => {
+    await window.electronAPI.respondToToolConfirmation({
+      id: request.id,
+      approved,
+      respondedAt: Date.now(),
+    });
+    setConfirmationRequests((requests) =>
+      requests.filter((item) => item.id !== request.id),
+    );
   };
 
   const statusLabel =
@@ -250,9 +312,67 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
       ? "Agent listening"
       : "Agent offline";
   const runtimeEvents = voiceEvents.slice(-30).reverse();
+  const activeConfirmation = confirmationRequests[0] ?? null;
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
+      <Dialog open={Boolean(activeConfirmation)}>
+        {activeConfirmation && (
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-destructive" />
+                <DialogTitle>Approve Desktop Tool</DialogTitle>
+                <Tooltip>
+                  <TooltipTrigger
+                    aria-label="Tool risk"
+                    className="inline-flex"
+                  >
+                    <Badge
+                      variant={riskBadgeVariant(activeConfirmation.riskLevel)}
+                    >
+                      {activeConfirmation.riskLevel}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{activeConfirmation.reason}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <DialogDescription>
+                {activeConfirmation.toolName}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="rounded-md border border-border bg-muted/40 p-3">
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-xs text-muted-foreground">
+                {activeConfirmation.paramsPreview}
+              </pre>
+            </div>
+
+            <DialogFooter>
+              <Button
+                variant="destructive"
+                onClick={() =>
+                  void handleToolConfirmation(activeConfirmation, false)
+                }
+              >
+                <X />
+                Deny
+              </Button>
+              <Button
+                onClick={() =>
+                  void handleToolConfirmation(activeConfirmation, true)
+                }
+              >
+                <Check />
+                Approve
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
       {/* Header */}
       <header className="flex items-center justify-between border-b border-border px-6 py-3">
         <span className="text-base font-semibold">VoiceAgent</span>
@@ -384,7 +504,7 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
           </ScrollArea>
 
           <div className="border-y border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
-            Tool Executions
+            Tool Audit
           </div>
 
           <ScrollArea className="max-h-60">
@@ -394,22 +514,32 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
               </div>
             ) : (
               toolEntries.map((entry) => (
-                <div key={entry.id}>
+                <div key={entry.id ?? `${entry.toolName}-${entry.timestamp}`}>
                   <div className="flex flex-col gap-1 px-3 py-2">
-                    <Badge
-                      variant={entry.error ? "destructive" : "secondary"}
-                      className="w-fit text-xs"
-                    >
-                      {entry.tool_name}
-                    </Badge>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {new Date(entry.executed_at).toLocaleTimeString()}
-                    </span>
-                    {entry.error && (
-                      <Badge variant="destructive" className="w-fit text-xs">
-                        {entry.error}
+                    <div className="flex flex-wrap gap-1">
+                      <Badge
+                        variant={auditDecisionVariant(entry.decision)}
+                        className="w-fit text-xs"
+                      >
+                        {entry.decision}
                       </Badge>
-                    )}
+                      <Badge
+                        variant={riskBadgeVariant(entry.riskLevel)}
+                        className="w-fit text-xs"
+                      >
+                        {entry.riskLevel}
+                      </Badge>
+                    </div>
+                    <span className="text-xs text-foreground">
+                      {entry.toolName}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {new Date(entry.timestamp).toLocaleTimeString()} ·{" "}
+                      {entry.durationMs}ms
+                    </span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">
+                      {entry.summary}
+                    </span>
                   </div>
                   <Separator />
                 </div>

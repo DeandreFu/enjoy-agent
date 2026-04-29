@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { llm } from "@livekit/agents";
+import { ToolResultEnvelopeSchema } from "@voiceagent/voice-protocol";
 import type { BridgeProcessor } from "../bridge.js";
 
 const ListFilesResultSchema = z.object({
@@ -67,10 +68,22 @@ function formatListFilesResultForSpeech(result: ListFilesResult): string {
 function shapeListFilesResultForSpeech(
   result: unknown,
 ): SpeechShapedListFilesResult {
-  const parsed = ListFilesResultSchema.parse(result);
+  const envelope = ToolResultEnvelopeSchema.safeParse(result);
+  const parsed = ListFilesResultSchema.parse(
+    envelope.success ? envelope.data.fullResult : result,
+  );
   return {
     speech: formatListFilesResultForSpeech(parsed),
     fullResult: parsed,
+  };
+}
+
+function preferSpeechShapedToolResult(result: unknown): unknown {
+  const envelope = ToolResultEnvelopeSchema.safeParse(result);
+  if (!envelope.success) return result;
+  return {
+    speech: envelope.data.speech,
+    fullResult: envelope.data.fullResult,
   };
 }
 
@@ -82,7 +95,8 @@ export function createDesktopTools(bridge: BridgeProcessor): llm.ToolContext {
         path: z.string().describe("Workspace-relative file path"),
       }),
       execute: async ({ path }: { path: string }, _opts) => {
-        return bridge.callTool("read_file", { path });
+        const result = await bridge.callTool("read_file", { path });
+        return preferSpeechShapedToolResult(result);
       },
     }),
 
@@ -123,7 +137,11 @@ export function createDesktopTools(bridge: BridgeProcessor): llm.ToolContext {
         }: { query: string; filePattern?: string | undefined },
         _opts,
       ) => {
-        return bridge.callTool("search_workspace", { query, filePattern });
+        const result = await bridge.callTool("search_workspace", {
+          query,
+          filePattern,
+        });
+        return preferSpeechShapedToolResult(result);
       },
     }),
 
@@ -138,7 +156,11 @@ export function createDesktopTools(bridge: BridgeProcessor): llm.ToolContext {
         { path, prompt }: { path: string; prompt: string },
         _opts,
       ) => {
-        return bridge.callTool("run_llm_on_file", { path, prompt });
+        const result = await bridge.callTool("run_llm_on_file", {
+          path,
+          prompt,
+        });
+        return preferSpeechShapedToolResult(result);
       },
     }),
   };

@@ -4,15 +4,17 @@ import electron from "vite-plugin-electron/simple";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+const voiceProtocolSource = path.resolve(
+  __dirname,
+  "../../packages/voice-protocol/src/index.ts",
+);
+
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@voiceagent/voice-protocol": path.resolve(
-        __dirname,
-        "../../packages/voice-protocol/src/index.ts",
-      ),
+      "@voiceagent/voice-protocol": voiceProtocolSource,
     },
   },
   plugins: [
@@ -23,6 +25,11 @@ export default defineConfig({
         // Shortcut of `build.lib.entry`.
         entry: "electron/main.ts",
         vite: {
+          resolve: {
+            alias: {
+              "@voiceagent/voice-protocol": voiceProtocolSource,
+            },
+          },
           build: {
             rollupOptions: {
               // electron-store v10+ is ESM-only; must not be bundled into CJS main
