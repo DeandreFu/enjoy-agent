@@ -3,91 +3,108 @@ import { cn } from "@/lib/utils";
 import type { VoiceOrbState } from "@/lib/voice-surface";
 
 type Props = {
-  isActive?: boolean;
+  /** State-driven color and motion. Defaults to "idle" if not provided. */
   state?: VoiceOrbState;
+  /** Diameter in pixels; clamped to [12, 32] per the floating-island spec. */
   size?: number;
+  /** Outer-wrapper opacity for idle-fade behavior; clamped to [0, 1]. */
+  opacity?: number;
+  /** Optional accessible label override. */
   label?: string;
+  className?: string;
 };
 
 const STATE_LABELS: Record<VoiceOrbState, string> = {
-  idle: "Ready",
-  listening: "Listening",
-  holding: "Holding",
-  thinking: "Thinking",
-  speaking: "Speaking",
-  interrupted: "Interrupted",
-  recovering: "Recovering",
-  error: "Error",
+  idle: "Voice agent is idle",
+  listening: "Voice agent is listening",
+  holding: "Voice agent is holding",
+  thinking: "Voice agent is thinking",
+  speaking: "Voice agent is speaking",
+  interrupted: "Voice agent was interrupted",
+  recovering: "Voice agent is recovering",
+  error: "Voice agent encountered an error",
 };
 
-const STATE_CLASSES: Record<VoiceOrbState, string> = {
-  idle: "fill-zinc-500 stroke-zinc-400",
-  listening: "fill-cyan-500",
-  holding: "fill-violet-500",
-  thinking: "fill-indigo-500",
-  speaking: "fill-emerald-500",
-  interrupted: "fill-amber-500",
-  recovering: "fill-orange-500",
-  error: "fill-destructive",
+const STATE_COLOR_VAR: Record<VoiceOrbState, string> = {
+  idle: "var(--orb-idle)",
+  listening: "var(--orb-listening)",
+  holding: "var(--orb-listening)",
+  thinking: "var(--orb-thinking)",
+  speaking: "var(--orb-speaking)",
+  interrupted: "var(--orb-interrupted)",
+  recovering: "var(--orb-recovering)",
+  error: "var(--orb-error)",
 };
 
-const PULSE_CLASSES: Record<VoiceOrbState, string> = {
-  idle: "fill-zinc-400/20",
-  listening: "fill-cyan-500/30 animate-ping",
-  holding: "fill-violet-500/25",
-  thinking: "fill-indigo-500/25 animate-pulse",
-  speaking: "fill-emerald-500/30 animate-ping",
-  interrupted: "fill-amber-500/30",
-  recovering: "fill-orange-500/25 animate-pulse",
-  error: "fill-destructive/25",
+const STATE_ANIMATION: Record<VoiceOrbState, string> = {
+  idle: "",
+  listening: "animate-pulse",
+  holding: "animate-pulse",
+  thinking: "animate-pulse-ring",
+  speaking: "animate-pulse",
+  interrupted: "",
+  recovering: "animate-pulse",
+  error: "",
 };
+
+const SIZE_MIN = 12;
+const SIZE_MAX = 32;
+const SIZE_DEFAULT = 24;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
 
 export function VoiceOrb({
-  isActive = false,
-  state,
-  size = 96,
+  state = "idle",
+  size = SIZE_DEFAULT,
+  opacity = 1,
   label,
+  className,
 }: Props): JSX.Element {
-  const resolvedState = state ?? (isActive ? "listening" : "idle");
-  const visibleLabel =
-    label ?? (state ? STATE_LABELS[resolvedState] : isActive ? "Voice active" : "Voice inactive");
-  const ariaLabel = visibleLabel;
-  const cx = size / 2;
-  const cy = size / 2;
-  const innerR = size * 0.33;
-  const outerR = size * 0.46;
-  const shouldPulse = resolvedState !== "idle" || isActive;
+  const clampedSize = clamp(Math.round(size), SIZE_MIN, SIZE_MAX);
+  const clampedOpacity = clamp(opacity, 0, 1);
+  const ariaLabel = label ?? STATE_LABELS[state];
+  const fillColor = STATE_COLOR_VAR[state];
+  const animation = STATE_ANIMATION[state];
+  const cx = clampedSize / 2;
+  const cy = clampedSize / 2;
+  const r = clampedSize / 2 - 1;
 
   return (
-    <div className="inline-flex w-32 flex-col items-center gap-2 text-center">
-      <div
-        data-testid="voice-orb-frame"
-        className="grid size-28 shrink-0 place-items-center rounded-full"
+    <div
+      data-testid="voice-orb-frame"
+      data-state={state}
+      className={cn("inline-flex items-center justify-center", className)}
+      style={{
+        width: clampedSize,
+        height: clampedSize,
+        opacity: clampedOpacity,
+        transition: "opacity 600ms ease-out",
+      }}
+    >
+      <svg
+        width={clampedSize}
+        height={clampedSize}
+        viewBox={`0 0 ${clampedSize} ${clampedSize}`}
+        role="img"
+        aria-label={ariaLabel}
+        className="overflow-visible"
       >
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          role="img"
-          aria-label={ariaLabel}
-          className="overflow-visible"
-        >
-          {shouldPulse && (
-            <circle cx={cx} cy={cy} r={outerR} className={PULSE_CLASSES[resolvedState]} />
-          )}
-
-          <circle
-            cx={cx}
-            cy={cy}
-            r={innerR}
-            className={cn(STATE_CLASSES[resolvedState], "transition-colors duration-200")}
-            strokeWidth={resolvedState === "idle" ? 1.5 : 0}
-          />
-        </svg>
-      </div>
-      <span className="w-full truncate text-xs font-medium text-foreground" title={visibleLabel}>
-        {visibleLabel}
-      </span>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          className={cn("transition-[fill,filter] duration-300", animation)}
+          style={{
+            fill: fillColor,
+            filter:
+              state === "idle"
+                ? "none"
+                : `drop-shadow(0 0 ${Math.max(2, clampedSize / 4)}px ${fillColor})`,
+          }}
+        />
+      </svg>
     </div>
   );
 }

@@ -102,4 +102,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
   debugLog: (level: string, event: string, payload: unknown): void => {
     ipcRenderer.send("debug:log", level, event, payload);
   },
+
+  // Floating-island IPC. Each call validates payloads in main; rejection
+  // surfaces as a thrown Error in the renderer.
+  island: {
+    expand: (): Promise<void> => ipcRenderer.invoke("island:expand"),
+    collapse: (): Promise<void> => ipcRenderer.invoke("island:collapse"),
+    interrupt: (): Promise<void> => ipcRenderer.invoke("island:interrupt"),
+    setPosition: (position: { x: number; y: number }): Promise<void> =>
+      ipcRenderer.invoke("island:setPosition", position),
+    openConsole: (): Promise<void> => ipcRenderer.invoke("island:openConsole"),
+    showToast: (payload: { title: string; detail?: string }): Promise<void> =>
+      ipcRenderer.invoke("toast:show", payload),
+  },
 });

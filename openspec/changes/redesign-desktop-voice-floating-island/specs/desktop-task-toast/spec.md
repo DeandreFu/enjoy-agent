@@ -22,7 +22,7 @@ The desktop app SHALL render task-completion notifications as a transient framel
 
 ### Requirement: Toast debounce for chained tool calls
 
-Intermediate tool completions SHALL NOT trigger toasts. A toast SHALL fire only on the *terminal* user-visible task completion — defined as a `voice:speaking-finished` event with no further `voice:tool-started` event for at least 1500ms following.
+Intermediate tool completions SHALL NOT trigger toasts. A toast SHALL fire only on the _terminal_ user-visible task completion — defined as a `voice:speaking-finished` event with no further `voice:tool-started` event for at least 1500ms following.
 
 #### Scenario: Chained tools produce one toast
 

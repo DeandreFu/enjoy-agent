@@ -69,7 +69,9 @@ describe("voice surface presentation helpers", () => {
     expect(presentation.surfaceState).toBe("clarifying");
     expect(presentation.actions.canReviewTranscript).toBe(true);
     expect(presentation.transcriptReview?.needsReview).toBe(true);
-    expect(presentation.transcriptReview?.confidenceLabel).toBe("42% confidence");
+    expect(presentation.transcriptReview?.confidenceLabel).toBe(
+      "42% confidence",
+    );
     expect(presentation.clarification?.prompt).toContain("请确认");
   });
 

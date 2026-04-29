@@ -49,6 +49,16 @@
 
   /* Radius tokens */
   --radius: 0.5rem;
+
+  /* Floating-island state palette (state semantics override brand inside the orb) */
+  /* See design-system/voiceagent/MASTER.md "State-semantic exception: floating island" */
+  --orb-idle: oklch(0.65 0 0); /* neutral gray */
+  --orb-listening: oklch(0.74 0.13 230); /* tuned cyan/blue */
+  --orb-thinking: oklch(0.96 0.01 240); /* near-white */
+  --orb-speaking: oklch(0.78 0.15 150); /* fresh green */
+  --orb-interrupted: oklch(0.72 0.18 50); /* amber */
+  --orb-recovering: oklch(0.74 0.16 60); /* warm orange */
+  --orb-error: oklch(0.65 0.2 25); /* red */
 }
 
 /* ── Base styles ─────────────────────────────────────────────────────────── */
@@ -75,6 +85,13 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Floating-island window: transparent body so the dot floats without a backing rectangle. */
+html.island,
+html.island body,
+html.island #root {
+  background: transparent !important;
 }
 
 /* ── AI-Native animations (design system key effects) ───────────────────── */

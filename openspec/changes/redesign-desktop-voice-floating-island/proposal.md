@@ -1,12 +1,12 @@
 ## Why
 
-The just-shipped desktop voice surface (`redesign-desktop-voice-surface`) reproduces the *chat-bubble voice* failure mode: a dense, full-window work surface that fights for the user's attention. Voice AI is a co-pilot — the screen exists to lower cognitive anxiety ("am I being heard?", "is it thinking?", "did it finish?"), not to host a conversation timeline. We need to invert the paradigm: the UI is **state visualization**, not interface.
+The just-shipped desktop voice surface (`redesign-desktop-voice-surface`) reproduces the _chat-bubble voice_ failure mode: a dense, full-window work surface that fights for the user's attention. Voice AI is a co-pilot — the screen exists to lower cognitive anxiety ("am I being heard?", "is it thinking?", "did it finish?"), not to host a conversation timeline. We need to invert the paradigm: the UI is **state visualization**, not interface.
 
 ## What Changes
 
 - **BREAKING**: Replace the three-zone work surface with a "floating island" pattern — a small always-on-top window containing a 12–32px state dot that expands into a 320px panel on activity.
 - Convert the desktop's primary `BrowserWindow` into a frameless, transparent, always-on-top, draggable orb window with persisted screen position.
-- Add an *optional*, opt-in **Console** window for conversation history, transcript export, audit log, and settings. The orb is the app; the console is a deliberate detour.
+- Add an _optional_, opt-in **Console** window for conversation history, transcript export, audit log, and settings. The orb is the app; the console is a deliberate detour.
 - Redefine the orb visual: state-driven color (gray/cyan/white/green), idle fade to ~30% opacity after 5s, restore on any state change. State colors override brand palette inside the island.
 - Replace the centered tool-confirmation `Dialog` with an **inline** confirmation block inside the expanded panel — auto-expand the island when a confirmation arrives.
 - Add panel auto-expand triggers: click the dot · listening state begins · tool confirmation arrives. Auto-collapse after N seconds of returned idle.

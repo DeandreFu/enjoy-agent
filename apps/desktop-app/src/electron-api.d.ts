@@ -57,6 +57,17 @@ export interface ElectronAPI {
 
   // Debug logging bridge
   debugLog: (level: string, event: string, payload: unknown) => void;
+
+  // Floating-island IPC (orb window). Each call returns void on success;
+  // payload validation happens in main and rejection surfaces as a thrown error.
+  island: {
+    expand: () => Promise<void>;
+    collapse: () => Promise<void>;
+    interrupt: () => Promise<void>;
+    setPosition: (position: { x: number; y: number }) => Promise<void>;
+    openConsole: () => Promise<void>;
+    showToast: (payload: { title: string; detail?: string }) => Promise<void>;
+  };
 }
 
 export type BridgeIncomingPayload =

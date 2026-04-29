@@ -6,7 +6,7 @@ import Signup from "./pages/Signup";
 import VerifyOtp from "./pages/VerifyOtp";
 import Dashboard from "./pages/Dashboard";
 import IncomingCall from "./pages/IncomingCall";
-import { VoiceSession } from "./pages/VoiceSession";
+import { FloatingIsland } from "./pages/FloatingIsland";
 import { ConfigGuide } from "./pages/ConfigGuide";
 import { useBridgeIncoming } from "./hooks/useBridgeIncoming";
 import { DesktopSessionProvider } from "./contexts/DesktopSessionContext";
@@ -100,7 +100,7 @@ function AppContent() {
         <Dashboard onNavigate={setPage} onSignOut={() => setPage("login")} />
       )}
       {page === "voice" && (
-        <VoiceSession
+        <FloatingIsland
           onDisconnect={() => setPage("dashboard")}
           onSignOut={() => setPage("login")}
         />

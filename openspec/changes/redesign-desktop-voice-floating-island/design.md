@@ -14,7 +14,7 @@ Current desktop architecture: single `BrowserWindow` (1280×800, default chrome)
 - Make the orb a state machine where every visible pixel is meaningful: color = state, opacity = recency, size = expansion phase.
 - Auto-expand the panel exactly when user attention is required (own speech detected, tool confirmation, recoverable failure) — not because the user clicked into the app.
 - Preserve conversation persistence and tool audit, but relocate them out of the orb's primary surface to an opt-in console window.
-- Treat the design system as a *contributor* rather than an authority on the island: state semantics outrank brand palette inside the dot.
+- Treat the design system as a _contributor_ rather than an authority on the island: state semantics outrank brand palette inside the dot.
 - Keep `voice-surface.ts` as the single source of truth for state-to-presentation mapping; add only the new intents (`interrupt`, `expand`, `collapse`).
 
 **Non-Goals:**
@@ -29,7 +29,7 @@ Current desktop architecture: single `BrowserWindow` (1280×800, default chrome)
 
 ### Decision 1: Window topology — "orb + opt-in console + transient toast"
 
-The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px to allow expanded-panel headroom; the dot itself is 16–28px centered). A second **console window** (1024×720, standard chrome) is created *lazily* on user request (tray menu, hotkey, or click-through from a toast) for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
+The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px to allow expanded-panel headroom; the dot itself is 16–28px centered). A second **console window** (1024×720, standard chrome) is created _lazily_ on user request (tray menu, hotkey, or click-through from a toast) for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
 
 - **Alternative considered:** single window that morphs between orb and full app. Rejected: forces frameless+chromed transitions that flicker on Linux/X11, blocks always-on-top semantics for the console, and re-creates the "AI dominates the viewport" failure when history opens.
 - **Alternative considered:** native macOS-style menu-bar item only (no orb window). Rejected: cross-platform inconsistency on Windows/Linux where tray ergonomics differ; the user explicitly named "screen corner dot" as the canonical surface.
@@ -95,11 +95,12 @@ When a `ToolConfirmationRequest` arrives, the island force-expands into `expande
 ### Decision 5: Interrupt = hard stop
 
 The `Interrupt` button issues a single new IPC call `island:interrupt` that the main process translates into:
+
 1. `room.localParticipant.publishData('voice:user-interrupt')` to the agent (existing protocol).
 2. Cancellation of any pending tool confirmation (auto-deny in-flight requests).
 3. UI transition to `interrupted` state which the orb already renders.
 
-A tooltip on hover explains: *"Stop the current response and any running tool"*.
+A tooltip on hover explains: _"Stop the current response and any running tool"_.
 
 - **Alternative considered:** silent cancel (kill TTS only). Rejected: doesn't address the runaway-tool case the user worries about.
 - **Alternative considered:** yield-turn (mic-open). Rejected: voice barge-in already does this; a button for it is redundant.

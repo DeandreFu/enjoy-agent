@@ -21,6 +21,14 @@ const mockElectronAPI = {
   registerDevice: vi.fn().mockResolvedValue("test-room-token"),
   storeSet: vi.fn().mockResolvedValue(undefined),
   storeGet: vi.fn().mockResolvedValue(null),
+  island: {
+    expand: vi.fn().mockResolvedValue(undefined),
+    collapse: vi.fn().mockResolvedValue(undefined),
+    interrupt: vi.fn().mockResolvedValue(undefined),
+    setPosition: vi.fn().mockResolvedValue(undefined),
+    openConsole: vi.fn().mockResolvedValue(undefined),
+    showToast: vi.fn().mockResolvedValue(undefined),
+  },
 };
 
 Object.defineProperty(window, "electronAPI", {

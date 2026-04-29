@@ -61,6 +61,16 @@ export interface ElectronAPI {
   // AI debug harness — fire-and-forget bridge. Always present; calls are
   // dropped on the main side when DEBUG_RUN_ID is not set.
   debugLog: (level: string, event: string, payload: unknown) => void;
+
+  // Floating-island IPC (orb window).
+  island: {
+    expand: () => Promise<void>;
+    collapse: () => Promise<void>;
+    interrupt: () => Promise<void>;
+    setPosition: (position: { x: number; y: number }) => Promise<void>;
+    openConsole: () => Promise<void>;
+    showToast: (payload: { title: string; detail?: string }) => Promise<void>;
+  };
 }
 
 export type BridgeIncomingPayload =

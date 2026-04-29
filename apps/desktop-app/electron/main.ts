@@ -5,6 +5,11 @@ import { registerIpcHandlers } from "./main/ipc.js";
 import { handleBridgeCallRequest } from "./main/bridge.handler.js";
 import { startLogBridge } from "./debug/log-bridge.js";
 import { createPermissionHandler } from "./main/permissions.js";
+import {
+  loadIslandPosition,
+  registerIslandIpc,
+  saveIslandPosition,
+} from "./main/island.ipc.js";
 import { IPC } from "@voiceagent/shared-types";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,18 +24,40 @@ process.env["VITE_PUBLIC"] = VITE_DEV_SERVER_URL
   ? path.join(process.env["APP_ROOT"], "public")
   : RENDERER_DIST;
 
+const ORB_WIDTH = 360;
+const ORB_HEIGHT = 360;
+
 let win: BrowserWindow | null = null;
 
 function createWindow(): void {
+  const position = loadIslandPosition();
   win = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width: ORB_WIDTH,
+    height: ORB_HEIGHT,
+    x: position.x,
+    y: position.y,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    backgroundColor: "#00000000",
     webPreferences: {
       preload: path.join(__dirname, "preload.mjs"),
       // Security: nodeIntegration disabled, contextIsolation enabled
       nodeIntegration: false,
       contextIsolation: true,
     },
+  });
+
+  // Persist position when the user drags the orb.
+  let movePersistTimer: NodeJS.Timeout | null = null;
+  win.on("move", () => {
+    if (!win) return;
+    const [x, y] = win.getPosition();
+    if (movePersistTimer) clearTimeout(movePersistTimer);
+    movePersistTimer = setTimeout(() => saveIslandPosition({ x, y }), 400);
   });
 
   if (VITE_DEV_SERVER_URL) {
@@ -76,6 +103,21 @@ app.whenReady().then(() => {
 
   // Register all IPC handlers, passing a getter for the current window
   registerIpcHandlers(() => win);
+
+  // Floating-island IPC: hard-stop interrupt, position persistence, console + toast.
+  // Console + toast windows are not implemented in this slice; placeholders log a hint.
+  registerIslandIpc({
+    getOrbWindow: () => win,
+    notifyRendererInterrupt: () => {
+      if (win) win.webContents.send("island:execute-interrupt");
+    },
+    openConsoleWindow: async () => {
+      console.warn("[island] openConsole requested — console window TBD");
+    },
+    showToast: async (payload) => {
+      console.warn(`[island] toast requested: ${payload.title}`);
+    },
+  });
 
   // Forward bridge call-request events from renderer to bridge handler
   win.webContents.on(

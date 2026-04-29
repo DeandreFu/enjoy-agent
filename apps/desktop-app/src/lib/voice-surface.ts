@@ -4,7 +4,11 @@ import type {
   VoiceSessionEvent,
 } from "@voiceagent/voice-protocol";
 
-export type DesktopConnectionStatus = "idle" | "connecting" | "connected" | "error";
+export type DesktopConnectionStatus =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "error";
 
 export type VoiceSurfaceState =
   | "offline"
@@ -63,8 +67,14 @@ export type VoiceSurfacePresentation = {
   assistiveLabel: string;
   actions: SurfaceActions;
   transcriptReview: TranscriptReview | null;
-  clarification: Extract<VoiceSessionEvent, { type: "voice:clarification" }> | null;
-  recovery: Extract<VoiceSessionEvent, { type: "voice:recoverable-failure" }> | null;
+  clarification: Extract<
+    VoiceSessionEvent,
+    { type: "voice:clarification" }
+  > | null;
+  recovery: Extract<
+    VoiceSessionEvent,
+    { type: "voice:recoverable-failure" }
+  > | null;
   activeConfirmation: ToolConfirmationRequest | null;
 };
 
@@ -94,7 +104,9 @@ function latestEventOfType<EventType extends VoiceSessionEvent["type"]>(
   type: EventType,
 ): Extract<VoiceSessionEvent, { type: EventType }> | null {
   const event = [...events].reverse().find((item) => item.type === type);
-  return event ? (event as Extract<VoiceSessionEvent, { type: EventType }>) : null;
+  return event
+    ? (event as Extract<VoiceSessionEvent, { type: EventType }>)
+    : null;
 }
 
 function formatConfidence(confidence: number | null): string {
@@ -112,7 +124,10 @@ function isTranscriptReviewable(
   event: Extract<VoiceSessionEvent, { type: "voice:transcript" }>,
 ): boolean {
   if (!event.isFinal) return false;
-  if (event.confidence !== undefined && event.confidence < LOW_CONFIDENCE_THRESHOLD) {
+  if (
+    event.confidence !== undefined &&
+    event.confidence < LOW_CONFIDENCE_THRESHOLD
+  ) {
     return true;
   }
   return Boolean(
@@ -125,10 +140,7 @@ function isTranscriptReviewable(
 }
 
 function mapAgentStateToOrbState(
-  state: Extract<
-    VoiceSessionEvent,
-    { type: "voice:agent-state" }
-  >["newState"],
+  state: Extract<VoiceSessionEvent, { type: "voice:agent-state" }>["newState"],
 ): VoiceOrbState {
   if (state === "initializing" || state === "clarifying") return "holding";
   return state;
@@ -230,7 +242,8 @@ export function createVoiceSurfacePresentation({
     surfaceState = "error";
     orbState = "error";
     stateLabel = "Error";
-    stateDescription = latestError?.message ?? "The voice session needs attention.";
+    stateDescription =
+      latestError?.message ?? "The voice session needs attention.";
   } else if (activeConfirmation) {
     surfaceState = "tool";
     orbState = "thinking";
