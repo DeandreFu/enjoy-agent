@@ -55,6 +55,19 @@ async def test_speech_response_format_mp3(transport):
 
 
 @pytest.mark.asyncio
+async def test_speech_response_format_pcm_returns_raw_24khz_pcm(transport):
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/v1/audio/speech",
+            json={"model": "tts-1", "input": "Hello", "response_format": "pcm"},
+        )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "audio/pcm"
+    assert not is_valid_wav(resp.content)
+    assert len(resp.content) == 24_000 * 2
+
+
+@pytest.mark.asyncio
 async def test_speech_missing_input(transport):
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post(

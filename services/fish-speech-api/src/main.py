@@ -1,4 +1,6 @@
+import io
 import os
+import wave
 from contextlib import asynccontextmanager
 from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
@@ -27,6 +29,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Fish Speech API", lifespan=lifespan)
 
+_OPENAI_PCM_SAMPLE_RATE = 24_000
+
 
 class SpeechRequest(BaseModel):
     model: str = "tts-1"
@@ -37,6 +41,35 @@ class SpeechRequest(BaseModel):
     response_format: Literal["mp3", "opus",
                              "aac", "flac", "wav", "pcm"] = "wav"
     speed: float = 1.0
+
+
+def _wav_to_pcm_24khz(wav_bytes: bytes) -> bytes:
+    import numpy as np
+
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wav_file:
+        channels = wav_file.getnchannels()
+        sample_width = wav_file.getsampwidth()
+        sample_rate = wav_file.getframerate()
+        frame_count = wav_file.getnframes()
+        raw_frames = wav_file.readframes(frame_count)
+
+    if sample_width != 2:
+        raise RuntimeError("Only 16-bit WAV output can be converted to PCM")
+
+    samples = np.frombuffer(raw_frames, dtype=np.int16)
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1).astype(np.int16)
+
+    if sample_rate == _OPENAI_PCM_SAMPLE_RATE:
+        return samples.astype(np.int16).tobytes()
+
+    duration = len(samples) / sample_rate
+    target_count = max(1, int(round(duration * _OPENAI_PCM_SAMPLE_RATE)))
+    source_positions = np.linspace(0, len(samples) - 1, num=len(samples))
+    target_positions = np.linspace(0, len(samples) - 1, num=target_count)
+    resampled = np.interp(
+        target_positions, source_positions, samples).astype(np.int16)
+    return resampled.tobytes()
 
 
 @app.get("/health")
@@ -65,9 +98,13 @@ async def speech(
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    # Synthesis always produces WAV; response_format is accepted for compatibility
-    # but transcoding is not performed — clients should request "wav" explicitly.
-    media_type = "audio/wav"
+    if request.response_format == "pcm":
+        audio_bytes = _wav_to_pcm_24khz(audio_bytes)
+        media_type = "audio/pcm"
+    else:
+        # Synthesis natively produces WAV; compressed formats are accepted for
+        # compatibility but transcoding is not performed.
+        media_type = "audio/wav"
 
     def audio_stream():
         chunk_size = 4096
