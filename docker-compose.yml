@@ -43,6 +43,7 @@ services:
     environment:
       LIVEKIT_URL: ws://livekit:7880
       WHISPER_API_URL: http://whisper-api:8001
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-zh}
       FISH_SPEECH_API_URL: http://fish-speech-api:8002
       AGENT_TTS_SPEED: ${AGENT_TTS_SPEED:-1.15}
     depends_on: [livekit, whisper-api, fish-speech-api]

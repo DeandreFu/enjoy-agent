@@ -20,7 +20,7 @@ type ListFilesResult = z.infer<typeof ListFilesResultSchema>;
 
 type SpeechShapedListFilesResult = {
   speech: string;
-  fullResult: ListFilesResult;
+  fullResult: unknown;
 };
 
 function formatCountForSpeech(count: number): string {
@@ -69,12 +69,23 @@ function shapeListFilesResultForSpeech(
   result: unknown,
 ): SpeechShapedListFilesResult {
   const envelope = ToolResultEnvelopeSchema.safeParse(result);
-  const parsed = ListFilesResultSchema.parse(
+  const parsed = ListFilesResultSchema.safeParse(
     envelope.success ? envelope.data.fullResult : result,
   );
+  if (!parsed.success) {
+    if (envelope.success) {
+      return {
+        speech: envelope.data.speech,
+        fullResult: envelope.data.fullResult,
+      };
+    }
+
+    throw parsed.error;
+  }
+
   return {
-    speech: formatListFilesResultForSpeech(parsed),
-    fullResult: parsed,
+    speech: formatListFilesResultForSpeech(parsed.data),
+    fullResult: parsed.data,
   };
 }
 

@@ -28,6 +28,7 @@ describe("createWhisperSTT", () => {
   beforeEach(() => {
     process.env["WHISPER_API_URL"] = "http://whisper-api:8001";
     process.env["WHISPER_API_KEY"] = "test-key";
+    delete process.env["WHISPER_LANGUAGE"];
   });
 
   it("creates STT instance when WHISPER_API_URL is set", () => {
@@ -43,16 +44,15 @@ describe("createWhisperSTT", () => {
     );
   });
 
-  it("does not hardcode STT language by default for code-switching", () => {
+  it("defaults STT language to Chinese for desktop voice sessions", () => {
     const stt = createWhisperSTT();
-    expect((stt as { language?: string }).language).toBeUndefined();
+    expect((stt as { language?: string }).language).toBe("zh");
   });
 
   it("passes configured STT language when explicitly set", () => {
-    process.env["WHISPER_LANGUAGE"] = "zh";
+    process.env["WHISPER_LANGUAGE"] = "en";
     const stt = createWhisperSTT();
-    expect((stt as { language?: string }).language).toBe("zh");
-    delete process.env["WHISPER_LANGUAGE"];
+    expect((stt as { language?: string }).language).toBe("en");
   });
 
   it("does not duplicate STT v1 path when already configured", () => {

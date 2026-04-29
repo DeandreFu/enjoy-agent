@@ -73,6 +73,38 @@ describe("createDesktopTools", () => {
     });
   });
 
+  it("falls back to envelope speech when list-files full result is truncated", async () => {
+    const callTool = vi.fn().mockResolvedValue({
+      speech: "Listed 14 entries in Desktop.",
+      fullResult: {
+        preview: '{"directory":"Desktop","totalEntries":14',
+        truncated: true,
+        originalLength: 5000,
+      },
+      audit: {
+        truncated: true,
+        speechTruncated: false,
+        fullResultTruncated: true,
+        originalFullResultLength: 5000,
+        speechBudget: 180,
+        fullResultBudget: 4000,
+      },
+    });
+    const tools = createDesktopTools({ callTool } as BridgeProcessor);
+    const listFilesTool = tools["desktop_list_files"];
+
+    await expect(
+      listFilesTool.execute({ directory: "Desktop" }, {}),
+    ).resolves.toEqual({
+      speech: "Listed 14 entries in Desktop.",
+      fullResult: {
+        preview: '{"directory":"Desktop","totalEntries":14',
+        truncated: true,
+        originalLength: 5000,
+      },
+    });
+  });
+
   it("preserves desktop speech envelopes for read tools", async () => {
     const callTool = vi.fn().mockResolvedValue({
       speech: "Read README.md.",

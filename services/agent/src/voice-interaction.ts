@@ -71,7 +71,9 @@ export function evaluateTranscriptForPlanning(
   input: TranscriptPlanningInput,
 ): TranscriptPlanningDecision {
   const threshold = input.threshold ?? VOICE_CONFIDENCE.DEFAULT_THRESHOLD;
-  if (typeof input.confidence === "number" && input.confidence < threshold) {
+  const confidence = input.confidence;
+  const hasUsableConfidence = typeof confidence === "number" && confidence > 0;
+  if (hasUsableConfidence && confidence < threshold) {
     return {
       action: "clarify",
       prompt: createClarificationPrompt(input.transcript),

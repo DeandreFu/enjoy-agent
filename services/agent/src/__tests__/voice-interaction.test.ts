@@ -45,6 +45,16 @@ describe("evaluateTranscriptForPlanning", () => {
     expect(result.action).toBe("proceed");
   });
 
+  it("treats zero confidence from STT as unknown rather than low confidence", () => {
+    const result = evaluateTranscriptForPlanning({
+      transcript: "查询下桌面有哪些文件",
+      confidence: 0,
+      threshold: 0.75,
+    });
+
+    expect(result.action).toBe("proceed");
+  });
+
   it("holds underspecified tool-oriented transcripts", () => {
     const result = evaluateTranscriptForPlanning({
       transcript: "帮我处理一下这些文件",

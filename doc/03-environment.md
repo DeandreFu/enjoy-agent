@@ -44,6 +44,7 @@ OPENAI_API_KEY=sk-...
 # ── Whisper API (self-hosted) ────────────────────
 # Points to the whisper-api Docker service
 WHISPER_API_URL=http://whisper-api:8001
+WHISPER_LANGUAGE=zh                    # default STT language for Chinese voice sessions
 WHISPER_API_KEY=internal-key-change-me   # shared secret between services
 
 # ── Fish Speech API (self-hosted) ────────────────
@@ -78,29 +79,29 @@ EXPO_PUBLIC_LIVEKIT_URL=wss://your.domain.com/livekit
 
 ### Required Before Start
 
-| Service | How to Get | Where Used |
-|---------|-----------|-----------|
-| Domain name | Any registrar (e.g. Cloudflare) | SSL, LiveKit WebSocket |
-| SSL certificate | `certbot --nginx` or Cloudflare proxy | Nginx |
-| OpenAI API key | platform.openai.com | Agent LLM + fallback STT |
+| Service         | How to Get                            | Where Used               |
+| --------------- | ------------------------------------- | ------------------------ |
+| Domain name     | Any registrar (e.g. Cloudflare)       | SSL, LiveKit WebSocket   |
+| SSL certificate | `certbot --nginx` or Cloudflare proxy | Nginx                    |
+| OpenAI API key  | platform.openai.com                   | Agent LLM + fallback STT |
 
 ### Self-Hosted (on Ubuntu server, Docker manages these)
 
-| Service | Setup | Notes |
-|---------|-------|-------|
-| LiveKit SFU | Docker Compose | Config in `services/livekit-server/livekit.yaml` |
-| faster-whisper | Docker (GPU) | Model auto-downloads on first start (~3GB) |
-| Fish Speech 1.5 | Docker (GPU) | Model auto-downloads on first start (~4GB) |
-| PostgreSQL | Docker | Data persisted in named volume |
-| Redis | Docker | Data persisted in named volume |
+| Service         | Setup          | Notes                                            |
+| --------------- | -------------- | ------------------------------------------------ |
+| LiveKit SFU     | Docker Compose | Config in `services/livekit-server/livekit.yaml` |
+| faster-whisper  | Docker (GPU)   | Model auto-downloads on first start (~3GB)       |
+| Fish Speech 1.5 | Docker (GPU)   | Model auto-downloads on first start (~4GB)       |
+| PostgreSQL      | Docker         | Data persisted in named volume                   |
+| Redis           | Docker         | Data persisted in named volume                   |
 
 ### Optional (for scale)
 
-| Service | When Needed | Alternative |
-|---------|------------|-------------|
-| Ollama | If you want local LLM (no OpenAI cost) | OpenAI API |
-| ElevenLabs | If Fish Speech quality insufficient | Fish Speech |
-| Deepgram | If Whisper accuracy insufficient | faster-whisper |
+| Service    | When Needed                            | Alternative    |
+| ---------- | -------------------------------------- | -------------- |
+| Ollama     | If you want local LLM (no OpenAI cost) | OpenAI API     |
+| ElevenLabs | If Fish Speech quality insufficient    | Fish Speech    |
+| Deepgram   | If Whisper accuracy insufficient       | faster-whisper |
 
 ---
 
@@ -127,6 +128,7 @@ apps/desktop (Electron):
 
 > **Stop here. Ask the developer:**
 > "Have you filled in all values in `.env`? Specifically:
+>
 > - SERVER_DOMAIN (with valid DNS)
 > - DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET (all unique, strong)
 > - LIVEKIT_API_KEY and LIVEKIT_API_SECRET (generated with openssl)

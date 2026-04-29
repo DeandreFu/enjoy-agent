@@ -10,6 +10,7 @@ function normalizeOpenAIBaseURL(baseURL: string): string {
 export function createWhisperSTT(): openai.STT {
   const baseURL = process.env["WHISPER_API_URL"];
   const apiKey = process.env["WHISPER_API_KEY"] ?? "no-key";
+  const language = process.env["WHISPER_LANGUAGE"] ?? "zh";
 
   if (!baseURL) throw new Error("WHISPER_API_URL env var is required");
 
@@ -17,8 +18,6 @@ export function createWhisperSTT(): openai.STT {
     baseURL: normalizeOpenAIBaseURL(baseURL),
     apiKey,
     model: "whisper-1",
-    ...(process.env["WHISPER_LANGUAGE"]
-      ? { language: process.env["WHISPER_LANGUAGE"] }
-      : {}),
+    language,
   });
 }
