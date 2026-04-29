@@ -29,7 +29,7 @@ Current desktop architecture: single `BrowserWindow` (1280×800, default chrome)
 
 ### Decision 1: Window topology — "orb + opt-in console + transient toast"
 
-The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px to allow expanded-panel headroom; the dot itself is 16–28px centered). A second **console window** (1024×720, standard chrome) is created _lazily_ on user request (tray menu, hotkey, or click-through from a toast) for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
+The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px to allow expanded-panel headroom; the dot itself defaults to 40px and clamps to 20–48px). A second **console window** (1024×720, standard chrome) is created _lazily_ on user request (tray menu, hotkey, or click-through from a toast) for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
 
 - **Alternative considered:** single window that morphs between orb and full app. Rejected: forces frameless+chromed transitions that flicker on Linux/X11, blocks always-on-top semantics for the console, and re-creates the "AI dominates the viewport" failure when history opens.
 - **Alternative considered:** native macOS-style menu-bar item only (no orb window). Rejected: cross-platform inconsistency on Windows/Linux where tray ergonomics differ; the user explicitly named "screen corner dot" as the canonical surface.
@@ -47,7 +47,7 @@ The orb window is a fixed-size transparent rectangle. Inside, the React tree ren
 │                                    ┌────────────────────────┐           │
 │                                    │ ● live transcript line │ 320x  │   │
 │            ●                       │ ● live transcript line │ ~220  │   │
-│         (24px, bottom-right)       │ ● live transcript line │       │   │
+│         (40px, bottom-right)       │ ● live transcript line │       │   │
 │                                    │ ───────────────────── │       │   │
 │                                    │ ▸ task name · ▰▰▱      │       │   │
 │                                    │ [× Interrupt] [⌄]      │       │   │

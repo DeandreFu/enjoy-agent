@@ -5,7 +5,7 @@ import type { VoiceOrbState } from "@/lib/voice-surface";
 type Props = {
   /** State-driven color and motion. Defaults to "idle" if not provided. */
   state?: VoiceOrbState;
-  /** Diameter in pixels; clamped to [12, 32] per the floating-island spec. */
+  /** Diameter in pixels; clamped to [20, 48] for desktop clickability. */
   size?: number;
   /** Outer-wrapper opacity for idle-fade behavior; clamped to [0, 1]. */
   opacity?: number;
@@ -47,9 +47,9 @@ const STATE_ANIMATION: Record<VoiceOrbState, string> = {
   error: "",
 };
 
-const SIZE_MIN = 12;
-const SIZE_MAX = 32;
-const SIZE_DEFAULT = 24;
+const SIZE_MIN = 20;
+const SIZE_MAX = 48;
+const SIZE_DEFAULT = 40;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);

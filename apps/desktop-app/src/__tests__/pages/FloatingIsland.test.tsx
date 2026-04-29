@@ -187,7 +187,7 @@ describe("FloatingIsland", () => {
     expect(mockElectronAPI.island.interrupt).toHaveBeenCalledTimes(1);
   });
 
-  it("the panel header is the only drag region; Interrupt is no-drag", () => {
+  it("the panel surface and header are draggable; Interrupt is no-drag", () => {
     mockState.voiceEvents = [
       {
         type: "voice:agent-state",
@@ -198,6 +198,8 @@ describe("FloatingIsland", () => {
       },
     ];
     renderIsland();
+    const panel = screen.getByTestId("floating-island-panel");
+    expect(panel.getAttribute("data-app-region")).toBe("drag");
     const header = screen.getByTestId("floating-island-header");
     expect(header.getAttribute("data-app-region")).toBe("drag");
     const interruptButton = screen.getByTestId("floating-island-interrupt");

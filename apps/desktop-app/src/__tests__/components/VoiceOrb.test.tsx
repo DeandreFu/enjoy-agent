@@ -20,22 +20,22 @@ describe("VoiceOrb", () => {
     },
   );
 
-  it("defaults to a 24px dot with full opacity", () => {
+  it("defaults to a 40px dot with full opacity", () => {
     render(<VoiceOrb />);
     const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "24px", height: "24px", opacity: "1" });
+    expect(frame).toHaveStyle({ width: "40px", height: "40px", opacity: "1" });
   });
 
-  it("clamps oversized values to 32px", () => {
+  it("clamps oversized values to 48px", () => {
     render(<VoiceOrb state="idle" size={128} />);
     const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "32px", height: "32px" });
+    expect(frame).toHaveStyle({ width: "48px", height: "48px" });
   });
 
-  it("clamps undersized values to 12px", () => {
+  it("clamps undersized values to 20px", () => {
     render(<VoiceOrb state="idle" size={4} />);
     const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "12px", height: "12px" });
+    expect(frame).toHaveStyle({ width: "20px", height: "20px" });
   });
 
   it("applies the requested opacity", () => {

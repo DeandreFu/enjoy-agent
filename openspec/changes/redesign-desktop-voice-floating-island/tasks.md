@@ -7,7 +7,7 @@
 ## 2. Design tokens & color palette
 
 - [x] 2.1 Add `--orb-idle`, `--orb-listening`, `--orb-thinking`, `--orb-speaking`, `--orb-interrupted`, `--orb-recovering`, `--orb-error` CSS custom properties to `apps/desktop-app/src/index.css` (oklch values per design.md Decision 8).
-- [ ] 2.2 Add a "State-semantic exception: floating island" subsection to `design-system/voiceagent/MASTER.md` documenting the override and listing the new tokens.
+- [x] 2.2 Add a "State-semantic exception: floating island" subsection to `design-system/voiceagent/MASTER.md` documenting the override and listing the new tokens.
 
 ## 3. Electron main: window topology
 
@@ -22,7 +22,7 @@
 ## 4. Renderer: VoiceOrb redesign
 
 - [x] 4.1 Rewrite `apps/desktop-app/src/__tests__/components/VoiceOrb.test.tsx` to assert: state→fill via `--orb-{state}` class, size clamp to `[12, 32]`, opacity prop applied to wrapper, `aria-label` per state, no `framer-motion` import.
-- [x] 4.2 Rewrite `apps/desktop-app/src/components/VoiceOrb.tsx` to render a single circular SVG with state-driven `--orb-*` color, optional `size` prop (default 24, clamp 12–32), `opacity` prop with 600ms transition, no decorative outer ring.
+- [x] 4.2 Rewrite `apps/desktop-app/src/components/VoiceOrb.tsx` to render a single circular SVG with state-driven `--orb-*` color, optional `size` prop (default 40, clamp 20–48), `opacity` prop with 600ms transition, no decorative outer ring.
 - [x] 4.3 Run `pnpm --filter desktop-app test -- VoiceOrb` and confirm green.
 
 ## 5. Renderer: FloatingIsland page

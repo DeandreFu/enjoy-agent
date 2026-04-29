@@ -296,7 +296,7 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
         >
           <VoiceOrb
             state={presentation.orbState}
-            size={24}
+            size={40}
             opacity={islandState.opacity}
           />
         </button>
@@ -304,8 +304,9 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
         <section
           aria-label="Voice agent panel"
           data-testid="floating-island-panel"
-          className="flex w-80 flex-col gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur-md"
-          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+          data-app-region="drag"
+          className="flex w-80 cursor-grab flex-col gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur-md active:cursor-grabbing"
+          style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
         >
           {/* Header — drag region (only here, NOT on interactive elements) */}
           <div
@@ -435,9 +436,7 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
                 data-testid="floating-island-interrupt"
                 data-app-region="no-drag"
                 onClick={() => void handleInterrupt()}
-                style={
-                  { WebkitAppRegion: "no-drag" } as React.CSSProperties
-                }
+                style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
               >
                 Interrupt
               </Button>

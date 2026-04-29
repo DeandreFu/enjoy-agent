@@ -26,6 +26,24 @@
 
 **Color Notes:** AI purple + cyan interactions
 
+### State-Semantic Exception: Floating Island
+
+The desktop floating island is a state surface, not a brand surface. Inside `apps/desktop-app/src/pages/FloatingIsland.tsx` and `apps/desktop-app/src/components/VoiceOrb.tsx`, state semantics override the global purple/cyan brand palette.
+
+Use these orb tokens from `apps/desktop-app/src/index.css`:
+
+| State | Token | Meaning |
+|-------|-------|---------|
+| Idle | `--orb-idle` | Available, low-noise presence |
+| Listening | `--orb-listening` | User speech is being captured |
+| Thinking | `--orb-thinking` | Agent is processing |
+| Speaking | `--orb-speaking` | Agent is responding |
+| Interrupted | `--orb-interrupted` | User requested a hard stop |
+| Recovering | `--orb-recovering` | Recoverable failure / retry state |
+| Error | `--orb-error` | Blocking error |
+
+Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not shrink the collapsed entry point into a tiny status indicator.
+
 ### Typography
 
 - **Heading Font:** Inter

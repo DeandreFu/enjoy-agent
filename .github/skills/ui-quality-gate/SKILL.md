@@ -1,0 +1,149 @@
+---
+name: ui-quality-gate
+description: "Use when: UI looks ugly, a shipped screen does not match the intended product paradigm, screenshots need design review, frontend work needs visual acceptance criteria, or an AI coding agent must prevent logic-correct but UX-wrong results. Especially relevant for desktop floating island, voice surfaces, dashboards, panels, cards, and Electron window UI."
+license: MIT
+metadata:
+  author: voiceagent
+  version: "1.0"
+---
+
+# UI Quality Gate
+
+Use this workflow whenever a UI implementation is being designed, reviewed, or corrected. The goal is to prevent the common AI-coding failure mode where tests pass, components compile, but the product feels visually wrong.
+
+This skill is not a replacement for the design system. It is a visual acceptance workflow layered on top of implementation and tests.
+
+---
+
+## Core Rule
+
+Before declaring UI work done, verify that the implementation matches the intended **product paradigm**, not just the written component requirements.
+
+Examples:
+
+- A floating island MUST feel like an ambient desktop control, not a mini dashboard.
+- A dashboard MUST feel like a dense operational tool, not a marketing landing page.
+- A settings surface MUST prioritize clarity and recovery, not decorative composition.
+- A voice surface MUST make state visible through the UI element itself, not through verbose explanatory cards.
+
+If the paradigm is wrong, stop polishing details and redesign the composition.
+
+---
+
+## Workflow
+
+### 1. Identify The Surface Type
+
+Classify the UI before editing code:
+
+| Surface | Primary Job | Must Avoid |
+|---------|-------------|------------|
+| Floating island | Ambient status + immediate intervention | Top nav, account menu, large cards, setup prose, full-page layout |
+| Voice panel | Live state, transcript glimpse, interrupt/control | Chat-bubble chronology, dense history, settings chrome |
+| Console window | History, audit, settings, troubleshooting | Always-on-top behavior, LiveKit duplication, oversized hero sections |
+| Dashboard | Scan status and act quickly | Marketing page layout, decorative card stacks, vague CTA copy |
+| Auth/config | Get user unstuck | Brand theater, hidden errors, low-contrast helper text |
+
+Write down the selected surface type in the implementation notes or OpenSpec design before building.
+
+### 2. Define A Composition Contract
+
+For each UI surface, define the visible structure in plain terms before writing JSX:
+
+- Window or viewport size
+- Primary visual element
+- Allowed components
+- Forbidden components
+- Density target
+- Drag/click affordances for Electron windows
+- Empty/error/loading states
+- The exact screenshots that will be captured for review
+
+For the desktop floating island, the default contract is:
+
+- Collapsed: one 36-44px state orb in a transparent 360x360 always-on-top window.
+- Expanded: one 320px compact island panel, not a page card.
+- Header/body/footer are allowed only if the panel remains compact.
+- No global nav, no account menu, no dashboard connection card, no explanatory paragraph.
+- Drag: the orb or panel background should be draggable; buttons must remain clickable.
+- State meaning lives in orb color, size, opacity, and motion.
+
+### 3. Implement Against The Contract
+
+During code changes:
+
+- Reuse existing shadcn-ui components when they fit.
+- Keep custom UI only for domain-specific elements such as `VoiceOrb` or waveform/state visualization.
+- Do not add new layout primitives if existing page patterns already solve the problem.
+- Do not use a card when the surface is supposed to be ambient, frameless, or island-like.
+- Keep explanatory copy out of compact control surfaces.
+- Use icons for icon-sized controls and short labels for destructive or high-risk actions.
+
+### 4. Capture Visual Evidence
+
+Run the app and capture screenshots for the required states. Use Playwright when possible; otherwise use the integrated browser/screenshot tools.
+
+Minimum screenshot set for floating island work:
+
+- `floating-island-collapsed.png`
+- `floating-island-expanded-idle.png`
+- `floating-island-listening.png`
+- `floating-island-tool-confirm.png`
+- `floating-island-disconnected.png`
+
+Do not rely only on unit tests for visual UI changes.
+
+### 5. Run The Design Critic Pass
+
+Review the screenshots against this checklist:
+
+- Does the first glance match the intended surface type?
+- Is the primary visual element large enough to read and click?
+- Is there unnecessary chrome such as nav, account menus, page cards, or helper prose?
+- Is the text density appropriate for the surface size?
+- Are interaction affordances obvious: click, drag, interrupt, approve, deny?
+- Does anything overlap, clip, jitter, or look cramped at the target size?
+- Are state colors meaningful and distinguishable?
+- Does the UI still work if there is no transcript, no connection, or a pending tool approval?
+- Would a user describe this as the intended product metaphor without being told?
+
+If any answer is no, revise the composition before marking the task complete.
+
+### 6. Validate Function And Visuals
+
+The minimum completion bar for UI changes is:
+
+- Type check passes.
+- Lint passes.
+- Relevant unit tests pass.
+- Screenshot review passes.
+- Drag/click regions are manually or E2E verified for Electron surfaces.
+- Any deviations from the design system are documented in the relevant design/OpenSpec file.
+
+---
+
+## Floating Island Anti-Regression Rules
+
+Apply these rules specifically to `apps/desktop-app/src/pages/FloatingIsland.tsx` and related Electron window code:
+
+- The floating island MUST NOT render `Dashboard`, account navigation, or a full connection card inside the orb window.
+- The collapsed orb SHOULD be 36-44px, not 12-24px.
+- The expanded panel SHOULD stay around 320px wide and compact enough to feel like an island.
+- The main panel background or header SHOULD be draggable; all buttons MUST be `no-drag`.
+- Tool confirmation MUST remain inline in the panel, never a centered dialog.
+- Long history, settings, auth, and account controls belong in a console/settings window, not the island.
+
+---
+
+## Recommended Output
+
+When this skill is used, report:
+
+1. Surface type selected
+2. Composition contract
+3. Screenshot states reviewed
+4. Visual issues found
+5. Code/design changes made
+6. Validation results
+
+Keep the report concise and grounded in actual screenshots or file references.

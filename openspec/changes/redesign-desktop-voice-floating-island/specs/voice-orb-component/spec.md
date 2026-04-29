@@ -2,7 +2,7 @@
 
 ### Requirement: VoiceOrb renders as a state-driven dot
 
-`src/components/VoiceOrb.tsx` SHALL export a `VoiceOrb` component accepting `{ state: VoiceOrbState; size?: number; opacity?: number }` props. It renders a single circular SVG element whose fill color is bound to a `--orb-{state}` CSS custom property and whose intrinsic size SHALL default to 24px and SHALL accept any value in the range 12–32px.
+`src/components/VoiceOrb.tsx` SHALL export a `VoiceOrb` component accepting `{ state: VoiceOrbState; size?: number; opacity?: number }` props. It renders a single circular SVG element whose fill color is bound to a `--orb-{state}` CSS custom property and whose intrinsic size SHALL default to 40px and SHALL accept any value in the range 20–48px.
 
 #### Scenario: State drives color
 
@@ -14,7 +14,7 @@
 - **WHEN** `state` is `listening`, `thinking`, or `speaking`
 - **THEN** the orb element animates with a state-appropriate Tailwind keyframe class (`animate-pulse` for `listening`, a slow shimmer for `thinking`, a wave-like pulse for `speaking`); other states render statically
 
-#### Scenario: Size prop respects 12–32px envelope
+#### Scenario: Size prop respects 20–48px envelope
 
 - **WHEN** a `size` value outside `[12, 32]` is passed
 - **THEN** the component clamps to the nearest bound and the SVG `width` and `height` reflect the clamped value
