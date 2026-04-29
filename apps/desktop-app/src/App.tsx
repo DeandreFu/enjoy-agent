@@ -42,7 +42,7 @@ function AppContent() {
   // Task 3.2: On mount check stored auth token to decide initial page
   useEffect(() => {
     void window.electronAPI.storeGet("authToken").then((token) => {
-      setPage(token ? "dashboard" : "login");
+      setPage(token ? "voice" : "login");
       setInitialised(true);
     });
   }, []);
@@ -64,18 +64,23 @@ function AppContent() {
 
   const handleReject = async (): Promise<void> => {
     await reject();
-    setPage("dashboard");
+    setPage("voice");
   };
 
   // Don't render until token check completes (avoids flash)
   if (!initialised) return null;
 
+  const appClassName =
+    page === "voice"
+      ? "app h-screen bg-transparent text-foreground"
+      : "app h-screen bg-background text-foreground";
+
   return (
-    <div className="app h-screen bg-background text-foreground">
+    <div className={appClassName}>
       {/* Task 3.3: pass onSuccess to Login */}
       {page === "login" && (
         <Login
-          onSuccess={() => setPage("dashboard")}
+          onSuccess={() => setPage("voice")}
           onSignUp={() => setPage("signup")}
         />
       )}
@@ -91,7 +96,7 @@ function AppContent() {
       {page === "verify-otp" && (
         <VerifyOtp
           email={signupEmail}
-          onSuccess={() => setPage("dashboard")}
+          onSuccess={() => setPage("voice")}
           onBack={() => setPage("signup")}
         />
       )}
@@ -101,7 +106,7 @@ function AppContent() {
       )}
       {page === "voice" && (
         <FloatingIsland
-          onDisconnect={() => setPage("dashboard")}
+          onDisconnect={() => setPage("voice")}
           onSignOut={() => setPage("login")}
         />
       )}

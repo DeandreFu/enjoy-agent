@@ -11,13 +11,14 @@ const mockState = vi.hoisted(() => ({
     | "connecting"
     | "connected"
     | "error",
+  connect: vi.fn<(_token: string) => Promise<void>>().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/hooks/useDesktopSession", () => ({
   useDesktopSession: () => ({
     connectionStatus: mockState.connectionStatus,
     deviceId: "dev-xyz",
-    connect: vi.fn(),
+    connect: mockState.connect,
     disconnect: vi.fn(),
     voiceEvents: mockState.voiceEvents,
   }),
@@ -36,6 +37,7 @@ describe("FloatingIsland", () => {
     mockElectronAPI.respondToToolConfirmation.mockResolvedValue(true);
     mockElectronAPI.storeGet.mockResolvedValue(null);
     mockElectronAPI.island.interrupt.mockResolvedValue(undefined);
+    mockState.connect.mockResolvedValue(undefined);
   });
 
   it("renders only the orb (no Card/Sheet/Dialog) when collapsed", () => {
@@ -70,6 +72,34 @@ describe("FloatingIsland", () => {
       "expanded",
     );
     expect(screen.getByTestId("floating-island-panel")).toBeInTheDocument();
+  });
+
+  it("renders compact connection controls after expanding while disconnected", () => {
+    mockState.connectionStatus = "idle";
+    renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
+
+    expect(screen.getByTestId("floating-island-root")).toHaveAttribute(
+      "data-phase",
+      "expanded",
+    );
+    expect(screen.getByTestId("floating-island-connection")).toHaveTextContent(
+      "Disconnected",
+    );
+    expect(screen.queryByText(/Connect to LiveKit/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
+  });
+
+  it("Connect uses the stored auth token to start the desktop session", async () => {
+    mockState.connectionStatus = "idle";
+    mockElectronAPI.storeGet.mockResolvedValue("auth-token-1");
+    renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await act(() => Promise.resolve());
+
+    expect(mockElectronAPI.storeGet).toHaveBeenCalledWith("authToken");
+    expect(mockState.connect).toHaveBeenCalledWith("auth-token-1");
   });
 
   it("renders at most 3 transcript lines when expanded", () => {

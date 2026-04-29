@@ -89,7 +89,8 @@ function appendConversationMessage(
 }
 
 export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
-  const { connectionStatus, voiceEvents, disconnect } = useDesktopSession();
+  const { connectionStatus, voiceEvents, connect, disconnect } =
+    useDesktopSession();
   const [confirmationRequests, setConfirmationRequests] = useState<
     ToolConfirmationRequest[]
   >([]);
@@ -99,6 +100,11 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
   const [lastIntent, setLastIntent] = useState<IslandIntent | null>(null);
   const [lastIntentAt, setLastIntentAt] = useState<number | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    document.documentElement.classList.add("island");
+    return () => document.documentElement.classList.remove("island");
+  }, []);
 
   // ── Persisted conversation hydration & save (read-only here; full timeline lives in console)
   useEffect(() => {
@@ -266,12 +272,22 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
     onDisconnect();
   }, [disconnect, onDisconnect]);
 
+  const handleConnect = useCallback(async (): Promise<void> => {
+    const token = await window.electronAPI.storeGet("authToken");
+    if (!token) return;
+    await connect(token);
+  }, [connect]);
+
   const transcriptLines = useMemo(
     () => takeLastTranscriptLines(voiceEvents, TRANSCRIPT_LINE_LIMIT),
     [voiceEvents],
   );
   const taskLabel = deriveTaskLabel(presentation);
   const activeConfirmation = presentation.activeConfirmation;
+  const needsConnection =
+    presentation.surfaceState === "offline" ||
+    presentation.surfaceState === "connecting" ||
+    (presentation.surfaceState === "error" && connectionStatus !== "connected");
 
   const isCollapsed = islandState.phase === "collapsed";
   const isSticky = islandState.phase === "expanded-sticky";
@@ -382,6 +398,31 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
                   Allow
                 </Button>
               </div>
+            </div>
+          ) : needsConnection ? (
+            <div
+              className="flex items-center justify-between gap-3"
+              data-testid="floating-island-connection"
+              style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+            >
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium text-foreground">
+                  {presentation.stateLabel}
+                </div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {connectionStatus === "connecting"
+                    ? "Preparing session"
+                    : "Voice agent idle"}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => void handleConnect()}
+                disabled={connectionStatus === "connecting"}
+                style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+              >
+                Connect
+              </Button>
             </div>
           ) : (
             <div

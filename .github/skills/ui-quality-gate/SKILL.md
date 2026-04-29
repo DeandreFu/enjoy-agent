@@ -36,13 +36,13 @@ If the paradigm is wrong, stop polishing details and redesign the composition.
 
 Classify the UI before editing code:
 
-| Surface | Primary Job | Must Avoid |
-|---------|-------------|------------|
-| Floating island | Ambient status + immediate intervention | Top nav, account menu, large cards, setup prose, full-page layout |
-| Voice panel | Live state, transcript glimpse, interrupt/control | Chat-bubble chronology, dense history, settings chrome |
-| Console window | History, audit, settings, troubleshooting | Always-on-top behavior, LiveKit duplication, oversized hero sections |
-| Dashboard | Scan status and act quickly | Marketing page layout, decorative card stacks, vague CTA copy |
-| Auth/config | Get user unstuck | Brand theater, hidden errors, low-contrast helper text |
+| Surface         | Primary Job                                       | Must Avoid                                                           |
+| --------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| Floating island | Ambient status + immediate intervention           | Top nav, account menu, large cards, setup prose, full-page layout    |
+| Voice panel     | Live state, transcript glimpse, interrupt/control | Chat-bubble chronology, dense history, settings chrome               |
+| Console window  | History, audit, settings, troubleshooting         | Always-on-top behavior, LiveKit duplication, oversized hero sections |
+| Dashboard       | Scan status and act quickly                       | Marketing page layout, decorative card stacks, vague CTA copy        |
+| Auth/config     | Get user unstuck                                  | Brand theater, hidden errors, low-contrast helper text               |
 
 Write down the selected surface type in the implementation notes or OpenSpec design before building.
 
@@ -81,7 +81,18 @@ During code changes:
 
 ### 4. Capture Visual Evidence
 
-Run the app and capture screenshots for the required states. Use Playwright when possible; otherwise use the integrated browser/screenshot tools.
+Do not depend on full-desktop screenshots as the primary signal. Desktop screenshots are fragile in AI-agent environments because transparent Electron windows, compositor differences, multiple monitors, scaling, and always-on-top z-order can all produce misleading images.
+
+Use this evidence ladder, from most stable to least stable:
+
+1. **DOM contract checks**: assert the correct surface is rendered and forbidden surfaces are absent (`Dashboard`, account nav, full cards inside the island).
+2. **Component/renderer screenshots**: use Playwright against the renderer page or component story at fixed viewport sizes. This is stable for layout, text density, clipping, and state composition.
+3. **Electron window capture**: prefer `BrowserWindow.webContents.capturePage()` or Playwright Electron page screenshot for the app window only, not the whole desktop.
+4. **Pixel probes**: inspect canvas/image dimensions and sample non-transparent/non-background pixels for blank-window detection.
+5. **Trace/video on failure**: retain Playwright trace/video when interaction or animation behavior matters.
+6. **Manual user screenshot**: use only as final human review evidence or when compositor/window-manager behavior is the subject under test.
+
+Run the app and capture visual evidence for the required states. Prefer renderer/window-scoped capture over desktop-scoped capture.
 
 Minimum screenshot set for floating island work:
 
@@ -91,7 +102,7 @@ Minimum screenshot set for floating island work:
 - `floating-island-tool-confirm.png`
 - `floating-island-disconnected.png`
 
-Do not rely only on unit tests for visual UI changes.
+Do not rely only on unit tests for visual UI changes, but also do not trust desktop screenshots alone.
 
 ### 5. Run The Design Critic Pass
 
@@ -117,6 +128,7 @@ The minimum completion bar for UI changes is:
 - Lint passes.
 - Relevant unit tests pass.
 - Screenshot review passes.
+- DOM contract checks pass for forbidden/required UI surfaces.
 - Drag/click regions are manually or E2E verified for Electron surfaces.
 - Any deviations from the design system are documented in the relevant design/OpenSpec file.
 

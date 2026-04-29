@@ -16,13 +16,13 @@
 
 ### Color Palette
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#7C3AED` | `--color-primary` |
-| Secondary | `#A78BFA` | `--color-secondary` |
-| CTA/Accent | `#06B6D4` | `--color-cta` |
+| Role       | Hex       | CSS Variable         |
+| ---------- | --------- | -------------------- |
+| Primary    | `#7C3AED` | `--color-primary`    |
+| Secondary  | `#A78BFA` | `--color-secondary`  |
+| CTA/Accent | `#06B6D4` | `--color-cta`        |
 | Background | `#FAF5FF` | `--color-background` |
-| Text | `#1E1B4B` | `--color-text` |
+| Text       | `#1E1B4B` | `--color-text`       |
 
 **Color Notes:** AI purple + cyan interactions
 
@@ -32,15 +32,15 @@ The desktop floating island is a state surface, not a brand surface. Inside `app
 
 Use these orb tokens from `apps/desktop-app/src/index.css`:
 
-| State | Token | Meaning |
-|-------|-------|---------|
-| Idle | `--orb-idle` | Available, low-noise presence |
-| Listening | `--orb-listening` | User speech is being captured |
-| Thinking | `--orb-thinking` | Agent is processing |
-| Speaking | `--orb-speaking` | Agent is responding |
-| Interrupted | `--orb-interrupted` | User requested a hard stop |
-| Recovering | `--orb-recovering` | Recoverable failure / retry state |
-| Error | `--orb-error` | Blocking error |
+| State       | Token               | Meaning                           |
+| ----------- | ------------------- | --------------------------------- |
+| Idle        | `--orb-idle`        | Available, low-noise presence     |
+| Listening   | `--orb-listening`   | User speech is being captured     |
+| Thinking    | `--orb-thinking`    | Agent is processing               |
+| Speaking    | `--orb-speaking`    | Agent is responding               |
+| Interrupted | `--orb-interrupted` | User requested a hard stop        |
+| Recovering  | `--orb-recovering`  | Recoverable failure / retry state |
+| Error       | `--orb-error`       | Blocking error                    |
 
 Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not shrink the collapsed entry point into a tiny status indicator.
 
@@ -52,23 +52,23 @@ Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not sh
 
 ### Spacing Variables
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+| Token         | Value             | Usage                     |
+| ------------- | ----------------- | ------------------------- |
+| `--space-xs`  | `4px` / `0.25rem` | Tight gaps                |
+| `--space-sm`  | `8px` / `0.5rem`  | Icon gaps, inline spacing |
+| `--space-md`  | `16px` / `1rem`   | Standard padding          |
+| `--space-lg`  | `24px` / `1.5rem` | Section padding           |
+| `--space-xl`  | `32px` / `2rem`   | Large gaps                |
+| `--space-2xl` | `48px` / `3rem`   | Section margins           |
+| `--space-3xl` | `64px` / `4rem`   | Hero padding              |
 
 ### Shadow Depths
 
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
+| Level         | Value                          | Usage                       |
+| ------------- | ------------------------------ | --------------------------- |
+| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)`   | Subtle lift                 |
+| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)`    | Cards, buttons              |
+| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)`  | Modals, dropdowns           |
 | `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
 
 ---
@@ -80,7 +80,7 @@ Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not sh
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #06B6D4;
+  background: #06b6d4;
   color: white;
   padding: 12px 24px;
   border-radius: 8px;
@@ -97,8 +97,8 @@ Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not sh
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #7C3AED;
-  border: 2px solid #7C3AED;
+  color: #7c3aed;
+  border: 2px solid #7c3aed;
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
@@ -111,7 +111,7 @@ Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not sh
 
 ```css
 .card {
-  background: #FAF5FF;
+  background: #faf5ff;
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-md);
@@ -130,16 +130,16 @@ Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not sh
 ```css
 .input {
   padding: 12px 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   font-size: 16px;
   transition: border-color 200ms ease;
 }
 
 .input:focus {
-  border-color: #7C3AED;
+  border-color: #7c3aed;
   outline: none;
-  box-shadow: 0 0 0 3px #7C3AED20;
+  box-shadow: 0 0 0 3px #7c3aed20;
 }
 ```
 
