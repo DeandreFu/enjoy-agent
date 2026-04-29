@@ -331,6 +331,21 @@ test(api-gateway): add bridge session expiry test
 
 Types: `feat` `fix` `test` `docs` `refactor` `chore`
 
+#### Desktop release workflow
+
+The Electron desktop release workflow (`.github/workflows/desktop-release.yml`) publishes artifacts when a `v*` tag is pushed. Add a repository secret named `GH_TOKEN` with permission to create GitHub Releases and upload assets before running the workflow.
+
+Ubuntu/Linux local packaging is supported from the development machine. The local package command builds the renderer and Electron main/preload bundles, then writes the Linux AppImage under `apps/desktop-app/release/<version>/`. The `release/` directory is generated output and is intentionally ignored by git.
+
+Local release checks:
+
+```bash
+pnpm --filter @voiceagent/desktop test:unit
+pnpm --filter @voiceagent/desktop test:e2e
+pnpm --filter @voiceagent/desktop build:local
+pnpm --filter @voiceagent/desktop release:dry
+```
+
 ---
 
 ### Deployment Guide
@@ -421,13 +436,13 @@ process, runs the canonical voice-chat scenario under Playwright Electron
 with fake media, and matches symptoms against a YAML cookbook of known
 causes.
 
-| Command              | Purpose                                                  |
-| -------------------- | -------------------------------------------------------- |
-| `pnpm debug:doctor`  | Synchronous preflight (Docker, LiveKit, GPU, ports, env) |
-| `pnpm debug:e2e`     | Full Playwright Electron E2E with NDJSON capture         |
-| `pnpm debug:repro`   | Re-run a specific scenario by name                       |
-| `pnpm debug:bisect`  | `git bisect run pnpm debug:e2e` between two refs         |
-| `pnpm debug:clean`   | Prune `.debug/` directories older than 7 days            |
+| Command             | Purpose                                                  |
+| ------------------- | -------------------------------------------------------- |
+| `pnpm debug:doctor` | Synchronous preflight (Docker, LiveKit, GPU, ports, env) |
+| `pnpm debug:e2e`    | Full Playwright Electron E2E with NDJSON capture         |
+| `pnpm debug:repro`  | Re-run a specific scenario by name                       |
+| `pnpm debug:bisect` | `git bisect run pnpm debug:e2e` between two refs         |
+| `pnpm debug:clean`  | Prune `.debug/` directories older than 7 days            |
 
 Read the design overview at
 [blogs/ai-coding-agent-debug-system/README.md](blogs/ai-coding-agent-debug-system/README.md),

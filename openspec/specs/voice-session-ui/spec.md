@@ -1,8 +1,11 @@
 # voice-session-ui Specification
 
 ## Purpose
+
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: VoiceSession page shows VoiceOrb in center
 
 The VoiceSession page SHALL display the `VoiceOrb` component centered on screen, transitioning to `isActive={true}` when `connectionStatus === "connected"`.
@@ -48,4 +51,3 @@ The VoiceSession header SHALL include a `Button` variant `"outline"` labeled "Di
 
 - **WHEN** the user clicks "Disconnect"
 - **THEN** `disconnect()` is called and the app navigates to `"dashboard"`
-

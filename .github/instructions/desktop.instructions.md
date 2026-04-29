@@ -19,7 +19,7 @@ applyTo: "apps/desktop-app/**"
 
 ## Design System
 
-**Reference**: `design-system/voiceagent/MASTER.md` (Source of Truth)
+**Reference**: `design-system/MASTER.md` (Source of Truth; mirrors `design-system/voiceagent/MASTER.md`)
 **Per-page overrides**: `design-system/voiceagent/pages/[page-name].md` (if exists, takes priority)
 
 When building any UI, read `design-system/voiceagent/MASTER.md` first and apply:

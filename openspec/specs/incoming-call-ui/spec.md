@@ -1,8 +1,11 @@
 # incoming-call-ui Specification
 
 ## Purpose
+
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: IncomingCall displays full-screen dark overlay with caller info
 
 The IncomingCall page SHALL cover the full viewport with a dark background (`bg-zinc-950`) and display the caller's `fromUserId` using a shadcn `Avatar` (initials fallback) and a heading.
@@ -44,4 +47,3 @@ The page SHALL show two `Button` components: Accept (green, `bg-green-500 hover:
 
 - **WHEN** an accept or reject action is in flight
 - **THEN** both `Button` components are `disabled` and the active one shows a loading indicator
-

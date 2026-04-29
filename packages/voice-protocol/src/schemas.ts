@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+const VOICE_INTERACTION_STATES = [
+  "initializing",
+  "idle",
+  "listening",
+  "holding",
+  "clarifying",
+  "thinking",
+  "speaking",
+  "interrupted",
+  "recovering",
+] as const;
+
 export const BridgeCallRequestSchema = z.object({
   type: z.literal("bridge:call-request"),
   sessionId: z.string(),
@@ -54,22 +66,20 @@ const VoiceEventBaseSchema = z.object({
   createdAt: z.number(),
 });
 
+const VoiceInteractionStateSchema = z.enum(VOICE_INTERACTION_STATES);
+
+export const VoiceTranscriptSegmentSchema = z.object({
+  text: z.string(),
+  confidence: z.number().min(0).max(1).optional(),
+  avgLogprob: z.number().optional(),
+  startMs: z.number().optional(),
+  endMs: z.number().optional(),
+});
+
 export const VoiceAgentStateSchema = VoiceEventBaseSchema.extend({
   type: z.literal("voice:agent-state"),
-  oldState: z.enum([
-    "initializing",
-    "idle",
-    "listening",
-    "thinking",
-    "speaking",
-  ]),
-  newState: z.enum([
-    "initializing",
-    "idle",
-    "listening",
-    "thinking",
-    "speaking",
-  ]),
+  oldState: VoiceInteractionStateSchema,
+  newState: VoiceInteractionStateSchema,
 });
 
 export const VoiceUserStateSchema = VoiceEventBaseSchema.extend({
@@ -83,6 +93,21 @@ export const VoiceTranscriptSchema = VoiceEventBaseSchema.extend({
   transcript: z.string(),
   isFinal: z.boolean(),
   language: z.string().nullable(),
+  confidence: z.number().min(0).max(1).optional(),
+  segments: z.array(VoiceTranscriptSegmentSchema).optional(),
+});
+
+export const VoiceClarificationSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:clarification"),
+  transcript: z.string(),
+  confidence: z.number().min(0).max(1),
+  prompt: z.string(),
+});
+
+export const VoiceInterruptionSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:interruption"),
+  phase: z.enum(["energy-detected", "vad-confirmed", "cancelled"]),
+  reason: z.enum(["user_speech", "manual_stop", "new_turn"]),
 });
 
 export const VoiceMessageSchema = VoiceEventBaseSchema.extend({
@@ -104,13 +129,24 @@ export const VoiceErrorSchema = VoiceEventBaseSchema.extend({
   message: z.string(),
 });
 
+export const VoiceRecoverableFailureSchema = VoiceEventBaseSchema.extend({
+  type: z.literal("voice:recoverable-failure"),
+  source: z.enum(["stt", "llm", "tts", "network", "gpu", "tool"]),
+  messageKey: z.string(),
+  message: z.string(),
+  retryable: z.boolean(),
+});
+
 export const VoiceSessionEventSchema = z.discriminatedUnion("type", [
   VoiceAgentStateSchema,
   VoiceUserStateSchema,
   VoiceTranscriptSchema,
+  VoiceClarificationSchema,
+  VoiceInterruptionSchema,
   VoiceMessageSchema,
   VoiceMetricSchema,
   VoiceErrorSchema,
+  VoiceRecoverableFailureSchema,
 ]);
 
 export type VoiceSessionEvent = z.infer<typeof VoiceSessionEventSchema>;

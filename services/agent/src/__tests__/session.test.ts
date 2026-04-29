@@ -4,6 +4,7 @@ vi.mock("@livekit/agents-plugin-openai", () => ({
   STT: vi.fn().mockImplementation((opts: Record<string, unknown>) => ({
     type: "stt",
     baseURL: opts["baseURL"],
+    language: opts["language"],
   })),
   TTS: vi.fn().mockImplementation((opts: Record<string, unknown>) => ({
     type: "tts",
@@ -40,6 +41,18 @@ describe("createWhisperSTT", () => {
     expect((stt as { baseURL: string }).baseURL).toBe(
       "http://whisper-api:8001/v1",
     );
+  });
+
+  it("does not hardcode STT language by default for code-switching", () => {
+    const stt = createWhisperSTT();
+    expect((stt as { language?: string }).language).toBeUndefined();
+  });
+
+  it("passes configured STT language when explicitly set", () => {
+    process.env["WHISPER_LANGUAGE"] = "zh";
+    const stt = createWhisperSTT();
+    expect((stt as { language?: string }).language).toBe("zh");
+    delete process.env["WHISPER_LANGUAGE"];
   });
 
   it("does not duplicate STT v1 path when already configured", () => {

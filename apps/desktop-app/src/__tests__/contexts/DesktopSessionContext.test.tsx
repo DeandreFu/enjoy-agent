@@ -33,20 +33,16 @@ vi.mock("livekit-client", () => {
     private handlers = new Map<string, RoomHandler[]>();
 
     public localParticipant = {
-      setMicrophoneEnabled: vi.fn(
-        async (_enabled: boolean): Promise<void> => {},
-      ),
-      publishData: vi.fn(async (_data: Uint8Array): Promise<void> => {}),
+      setMicrophoneEnabled: vi.fn(async (): Promise<void> => {}),
+      publishData: vi.fn(async (): Promise<void> => {}),
     };
 
-    public connect = vi.fn(
-      async (_url: string, _token: string): Promise<void> => {
-        if (liveKitMock.shouldRejectConnect) {
-          throw new Error("connect failed");
-        }
-        this.emit("connected");
-      },
-    );
+    public connect = vi.fn(async (): Promise<void> => {
+      if (liveKitMock.shouldRejectConnect) {
+        throw new Error("connect failed");
+      }
+      this.emit("connected");
+    });
 
     public disconnect = vi.fn(async (): Promise<void> => {
       this.emit("disconnected");

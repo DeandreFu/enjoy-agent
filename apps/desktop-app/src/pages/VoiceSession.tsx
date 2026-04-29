@@ -59,6 +59,14 @@ function eventLabel(event: VoiceSessionEvent): string {
       return event.isFinal
         ? `Final transcript: ${event.transcript}`
         : `Live transcript: ${event.transcript}`;
+    case "voice:clarification":
+      return `Clarification ${Math.round(event.confidence * 100)}%: ${event.transcript}`;
+    case "voice:interruption":
+      return event.reason === "user_speech"
+        ? "Interrupted by user speech"
+        : `Interruption ${event.reason}`;
+    case "voice:recoverable-failure":
+      return `Recoverable ${event.source} failure`;
     case "voice:message":
       return `${event.role}: ${event.content}`;
     case "voice:metric":
@@ -129,7 +137,28 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
       ): event is Extract<VoiceSessionEvent, { type: "voice:transcript" }> =>
         event.type === "voice:transcript" && event.isFinal,
     );
-    if (messageEvents.length === 0 && transcriptEvents.length === 0) return;
+    const clarificationEvents = voiceEvents.filter(
+      (
+        event,
+      ): event is Extract<VoiceSessionEvent, { type: "voice:clarification" }> =>
+        event.type === "voice:clarification",
+    );
+    const recoverableFailureEvents = voiceEvents.filter(
+      (
+        event,
+      ): event is Extract<
+        VoiceSessionEvent,
+        { type: "voice:recoverable-failure" }
+      > => event.type === "voice:recoverable-failure",
+    );
+    if (
+      messageEvents.length === 0 &&
+      transcriptEvents.length === 0 &&
+      clarificationEvents.length === 0 &&
+      recoverableFailureEvents.length === 0
+    ) {
+      return;
+    }
 
     setConversationMessages((currentMessages) => {
       const nextMessages = [...currentMessages];
@@ -149,6 +178,24 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
             id: event.id,
             role: event.role,
             content: event.content,
+            createdAt: event.createdAt,
+          }) || changed;
+      });
+      clarificationEvents.forEach((event) => {
+        changed =
+          appendConversationMessage(nextMessages, {
+            id: event.id,
+            role: "assistant",
+            content: event.prompt,
+            createdAt: event.createdAt,
+          }) || changed;
+      });
+      recoverableFailureEvents.forEach((event) => {
+        changed =
+          appendConversationMessage(nextMessages, {
+            id: event.id,
+            role: "assistant",
+            content: event.message,
             createdAt: event.createdAt,
           }) || changed;
       });

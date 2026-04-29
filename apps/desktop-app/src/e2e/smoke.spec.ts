@@ -1,13 +1,27 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, _electron as electron } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-// Smoke test: verify the Electron renderer can load without crashing.
-// In CI this runs against a static build served via vite preview.
-// For full Electron integration, use the electron-playwright fixture.
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(currentDir, "../../../..");
+const electronEntry = path.resolve(currentDir, "../../dist-electron/main.js");
 
 test.describe("Desktop app smoke", () => {
-  test("renders without crashing (placeholder)", async () => {
-    // Placeholder: real Electron e2e requires launching the app binary.
-    // This test verifies the test infra is wired correctly.
-    expect(true).toBe(true);
+  test("launches Electron and exposes the VoiceAgent window title", async () => {
+    const electronApp = await electron.launch({
+      args: [electronEntry],
+      cwd: repoRoot,
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+      },
+    });
+
+    const appWindow = await electronApp.firstWindow();
+    await appWindow.waitForLoadState("domcontentloaded");
+
+    await expect(appWindow).toHaveTitle(/VoiceAgent/);
+
+    await electronApp.close();
   });
 });

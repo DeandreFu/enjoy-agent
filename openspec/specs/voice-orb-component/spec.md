@@ -1,8 +1,11 @@
 # voice-orb-component Specification
 
 ## Purpose
+
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: VoiceOrb renders as animated SVG ring
 
 `src/components/VoiceOrb.tsx` SHALL export a `VoiceOrb` component accepting `{ isActive: boolean; size?: number }` props. It renders a centered SVG circle with an outer ring that pulses (scale + opacity) when `isActive` is `true`.
@@ -44,4 +47,3 @@ The SVG element SHALL include `role="img"` and `aria-label` attribute indicating
 
 - **WHEN** `isActive={false}`
 - **THEN** `aria-label="AI agent is idle"` is set on the SVG
-

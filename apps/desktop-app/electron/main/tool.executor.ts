@@ -131,10 +131,7 @@ export function resolveSafePath(relativePath: string): string {
     ? path.resolve(expandedPath)
     : path.resolve(WORKSPACE_ROOT, expandedPath);
   const relativeToBase = path.relative(base, resolved);
-  if (
-    relativeToBase.startsWith("..") ||
-    path.isAbsolute(relativeToBase)
-  ) {
+  if (relativeToBase.startsWith("..") || path.isAbsolute(relativeToBase)) {
     throw new Error("Path traversal detected");
   }
   return resolved;

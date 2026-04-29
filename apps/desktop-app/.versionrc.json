@@ -1,4 +1,13 @@
 {
+  "preset": "conventionalcommits",
+  "tagPrefix": "desktop-v",
+  "infile": "CHANGELOG.md",
+  "bumpFiles": [
+    {
+      "filename": "package.json",
+      "type": "json"
+    }
+  ],
   "types": [
     {
       "type": "feat",

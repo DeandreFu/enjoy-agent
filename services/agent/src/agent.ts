@@ -6,12 +6,71 @@ import { createSessionConfig } from "./session.js";
 import { BridgeProcessor } from "./bridge.js";
 import { createDesktopTools } from "./tools/desktop.js";
 import { attachVoiceEventForwarding } from "./voice-events.js";
+import { evaluateTranscriptForPlanning } from "./voice-interaction.js";
+
+type VoiceTurnSpeaker = {
+  say(
+    text: string,
+    options?: { allowInterruptions?: boolean; addToChatCtx?: boolean },
+  ): unknown;
+};
+
+type CompletedUserTurnMessage = {
+  readonly textContent?: string | undefined;
+  readonly transcriptConfidence?: number | undefined;
+};
 
 export function canUseDesktopTools(roomName: string): boolean {
   return (
     roomName.startsWith(`${ROOM_PREFIX.BRIDGE}:`) ||
     roomName.startsWith(`${ROOM_PREFIX.DESKTOP}:`)
   );
+}
+
+export function createAgentInstructions(input: {
+  isBridgeSession: boolean;
+  isDesktopToolSession: boolean;
+}): string {
+  const baseInstructions = input.isBridgeSession
+    ? "You are a helpful AI voice assistant with access to the user's desktop workspace. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Use desktop tools when needed, then summarize the result briefly."
+    : input.isDesktopToolSession
+      ? "You are a helpful AI voice assistant with access to the user's desktop workspace through tools. Reply in concise spoken Chinese by default. When the user asks about files, folders, projects, or workspace contents, call the desktop tools first; do not claim you cannot access the desktop. If the user asks for desktop files, call desktop_list_files with directory 'Desktop'. For file-list results, speak the total count and at most five representative names; do not read the full list aloud."
+      : "You are a helpful AI voice assistant. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Avoid long lists unless the user asks.";
+
+  return [
+    baseInstructions,
+    "Voice policy: if a turn is low-confidence or sounds incomplete, ask a short clarification before planning. For underspecified commands, ask the user to continue or narrow the target. Do not execute desktop tools until the user's intent and target are clear.",
+  ].join("\n\n");
+}
+
+export function handleCompletedUserTurnPolicy(
+  speaker: VoiceTurnSpeaker,
+  message: CompletedUserTurnMessage,
+): void {
+  const transcript = message.textContent?.trim() ?? "";
+  const decision = evaluateTranscriptForPlanning({
+    transcript,
+    confidence: message.transcriptConfidence,
+  });
+
+  if (decision.action === "proceed") {
+    return;
+  }
+
+  const prompt =
+    decision.action === "clarify" ? decision.prompt : "我还在听，请继续说。";
+
+  speaker.say(prompt, { allowInterruptions: true, addToChatCtx: false });
+  throw new voice.StopResponse();
+}
+
+class VoiceFoundationAgent extends voice.Agent {
+  override async onUserTurnCompleted(
+    _chatCtx: llm.ChatContext,
+    newMessage: llm.ChatMessage,
+  ): Promise<void> {
+    handleCompletedUserTurnPolicy(this.session, newMessage);
+  }
 }
 
 export async function runAgentSession(ctx: JobContext): Promise<void> {
@@ -44,16 +103,15 @@ export async function runAgentSession(ctx: JobContext): Promise<void> {
     }
   }
 
-  const systemPrompt = isBridgeSession
-    ? "You are a helpful AI voice assistant with access to the user's desktop workspace. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Use desktop tools when needed, then summarize the result briefly."
-    : isDesktopToolSession
-      ? "You are a helpful AI voice assistant with access to the user's desktop workspace through tools. Reply in concise spoken Chinese by default. When the user asks about files, folders, projects, or workspace contents, call the desktop tools first; do not claim you cannot access the desktop. If the user asks for desktop files, call desktop_list_files with directory 'Desktop'. For file-list results, speak the total count and at most five representative names; do not read the full list aloud."
-      : "You are a helpful AI voice assistant. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Avoid long lists unless the user asks.";
+  const systemPrompt = createAgentInstructions({
+    isBridgeSession,
+    isDesktopToolSession,
+  });
 
   const chatCtx = new llm.ChatContext();
   chatCtx.addMessage({ role: "system", content: systemPrompt });
 
-  const agent = new voice.Agent({
+  const agent = new VoiceFoundationAgent({
     instructions: systemPrompt,
     chatCtx,
     stt,

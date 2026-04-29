@@ -1,6 +1,52 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import type { VoiceSessionEvent } from "@voiceagent/voice-protocol";
 import { VoiceSession } from "../../pages/VoiceSession";
+
+const mockState = vi.hoisted(() => ({
+  voiceEvents: [
+    {
+      type: "voice:transcript",
+      id: "evt-1b",
+      transcript: "帮我总结一下这个项目",
+      isFinal: true,
+      language: "zh",
+      createdAt: 1777359234100,
+    },
+    {
+      type: "voice:message",
+      id: "evt-1c",
+      role: "user",
+      transcript: "帮我总结一下这个项目",
+      content: "帮我总结一下这个项目",
+      isFinal: true,
+      language: "zh",
+      createdAt: 1777359234200,
+    },
+    {
+      type: "voice:transcript",
+      id: "evt-1",
+      transcript: "帮我总结一下这个项目",
+      isFinal: true,
+      language: "zh",
+      createdAt: 1777359234000,
+    },
+    {
+      type: "voice:agent-state",
+      id: "evt-2",
+      oldState: "listening",
+      newState: "thinking",
+      createdAt: 1777359235000,
+    },
+    {
+      type: "voice:message",
+      id: "evt-3",
+      role: "assistant",
+      content: "我正在分析当前项目。",
+      createdAt: 1777359236000,
+    },
+  ] as VoiceSessionEvent[],
+}));
 
 vi.mock("@/hooks/useDesktopSession", () => ({
   useDesktopSession: () => ({
@@ -8,52 +54,15 @@ vi.mock("@/hooks/useDesktopSession", () => ({
     deviceId: "dev-xyz",
     connect: vi.fn(),
     disconnect: vi.fn(),
-    voiceEvents: [
-      {
-        type: "voice:transcript",
-        id: "evt-1b",
-        transcript: "帮我总结一下这个项目",
-        isFinal: true,
-        language: "zh",
-        createdAt: 1777359234100,
-      },
-      {
-        type: "voice:message",
-        id: "evt-1c",
-        role: "user",
-        transcript: "帮我总结一下这个项目",
-        content: "帮我总结一下这个项目",
-        isFinal: true,
-        language: "zh",
-        createdAt: 1777359234200,
-      },
-      {
-        type: "voice:transcript",
-        id: "evt-1",
-        transcript: "帮我总结一下这个项目",
-        isFinal: true,
-        language: "zh",
-        createdAt: 1777359234000,
-      },
-      {
-        type: "voice:agent-state",
-        id: "evt-2",
-        oldState: "listening",
-        newState: "thinking",
-        createdAt: 1777359235000,
-      },
-      {
-        type: "voice:message",
-        id: "evt-3",
-        role: "assistant",
-        content: "我正在分析当前项目。",
-        createdAt: 1777359236000,
-      },
-    ],
+    voiceEvents: mockState.voiceEvents,
   }),
 }));
 
 describe("VoiceSession", () => {
+  beforeEach(() => {
+    mockState.voiceEvents = mockState.voiceEvents.slice(0, 5);
+  });
+
   it("passes isActive=true to VoiceOrb when connected", () => {
     render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
     // VoiceOrb renders with the active aria-label when connected
@@ -86,5 +95,58 @@ describe("VoiceSession", () => {
     render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
 
     expect(await screen.findAllByText("帮我总结一下这个项目")).toHaveLength(1);
+  });
+
+  it("shows clarification prompts as assistant feedback", async () => {
+    mockState.voiceEvents = [
+      ...mockState.voiceEvents,
+      {
+        type: "voice:clarification",
+        id: "evt-4",
+        transcript: "查询下桌面有那些实验",
+        confidence: 0.42,
+        prompt: "我听到的是「查询下桌面有那些实验」，请确认？",
+        createdAt: 1777359237000,
+      },
+    ];
+
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
+
+    expect(
+      await screen.findByText("我听到的是「查询下桌面有那些实验」，请确认？"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Clarification 42%/)).toBeInTheDocument();
+  });
+
+  it("shows interruption and recoverable failure runtime feedback", async () => {
+    mockState.voiceEvents = [
+      ...mockState.voiceEvents,
+      {
+        type: "voice:interruption",
+        id: "evt-5",
+        phase: "vad-confirmed",
+        reason: "user_speech",
+        createdAt: 1777359238000,
+      },
+      {
+        type: "voice:recoverable-failure",
+        id: "evt-6",
+        source: "tool",
+        messageKey: "tool_failure",
+        message: "这个操作遇到了问题，需要你决定怎么处理。",
+        retryable: true,
+        createdAt: 1777359239000,
+      },
+    ];
+
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
+
+    expect(
+      await screen.findByText("Interrupted by user speech"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("这个操作遇到了问题，需要你决定怎么处理。"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Recoverable tool failure")).toBeInTheDocument();
   });
 });

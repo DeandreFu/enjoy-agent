@@ -16,7 +16,12 @@
   },
   files: ["dist", "dist-electron"],
   mac: {
-    target: ["dmg"],
+    target: [
+      {
+        target: "dmg",
+        arch: ["x64", "arm64"],
+      },
+    ],
     artifactName: "${productName}-Mac-${version}-Installer.${ext}",
   },
   win: {
@@ -35,7 +40,12 @@
     deleteAppDataOnUninstall: false,
   },
   linux: {
-    target: ["AppImage"],
+    target: [
+      {
+        target: "AppImage",
+        arch: ["x64"],
+      },
+    ],
     artifactName: "${productName}-Linux-${version}.${ext}",
   },
 }

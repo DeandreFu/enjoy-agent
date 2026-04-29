@@ -16,6 +16,13 @@ export const AUDIO_FORMAT = {
   BIT_DEPTH: 16,
 } as const;
 
+export const AUDIO = {
+  BARGE_IN_ENERGY_THRESHOLD: 0.015,
+  BARGE_IN_MIN_DURATION_MS: 150,
+  VAD_SILENCE_THRESHOLD_MS: 600,
+  VAD_SPEECH_PAD_MS: 200,
+} as const;
+
 export const IPC = {
   // Voice
   VOICE_START: "voice:start",

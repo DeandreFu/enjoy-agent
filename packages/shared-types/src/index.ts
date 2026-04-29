@@ -5,3 +5,5 @@ export * from "./device.js";
 export * from "./session.js";
 export * from "./tools.js";
 export * from "./api.js";
+export * from "./vocabulary.js";
+export * from "./voice-interaction.js";

@@ -27,7 +27,7 @@ describe("createDesktopTools", () => {
     });
   });
 
-  it("returns a short speech-ready summary for file listings", async () => {
+  it("returns a short speech-ready summary while preserving full file details", async () => {
     const callTool = vi.fn().mockResolvedValue({
       directory: "Desktop",
       totalEntries: 14,
@@ -46,6 +46,19 @@ describe("createDesktopTools", () => {
 
     const result = await listFilesTool.execute({ directory: "Desktop" }, {});
 
-    expect(result).toBe("桌面共有十四个项目，包括 apikey、Archive、Docker。");
+    expect(result).toMatchObject({
+      speech: "桌面共有十四个项目，包括 apikey、Archive、Docker。",
+      fullResult: {
+        directory: "Desktop",
+        totalEntries: 14,
+        entries: [
+          { name: "20230802-194701.jpg", isDirectory: false },
+          { name: "apikey.md", isDirectory: false },
+          { name: "Archive.zip", isDirectory: false },
+          { name: "Docker", isDirectory: true },
+          { name: "llamafile.jpg", isDirectory: false },
+        ],
+      },
+    });
   });
 });

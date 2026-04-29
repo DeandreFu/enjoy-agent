@@ -5,6 +5,8 @@ import {
   BridgeToolCallSchema,
   BridgeToolResultSchema,
   BridgeHangupSchema,
+  VoiceClarificationSchema,
+  VoiceRecoverableFailureSchema,
   VoiceSessionEventSchema,
 } from "../schemas.js";
 
@@ -93,6 +95,14 @@ describe("VoiceSessionEventSchema", () => {
       transcript: "帮我总结一下当前项目的状态",
       isFinal: true,
       language: "zh",
+      confidence: 0.91,
+      segments: [
+        {
+          text: "帮我总结一下当前项目的状态",
+          confidence: 0.91,
+          avgLogprob: -0.11,
+        },
+      ],
       createdAt: 1777359234000,
     });
 
@@ -120,5 +130,56 @@ describe("VoiceSessionEventSchema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("parses a holding agent state", () => {
+    const result = VoiceSessionEventSchema.safeParse({
+      type: "voice:agent-state",
+      id: "evt-holding",
+      oldState: "listening",
+      newState: "holding",
+      createdAt: 1777359236100,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("parses a low-confidence clarification prompt", () => {
+    const result = VoiceClarificationSchema.safeParse({
+      type: "voice:clarification",
+      id: "evt-clarify",
+      transcript: "查询下桌面有那些实验",
+      confidence: 0.42,
+      prompt: "我听到的是「查询下桌面有那些实验」，请确认？",
+      createdAt: 1777359236200,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("parses an interruption event", () => {
+    const result = VoiceSessionEventSchema.safeParse({
+      type: "voice:interruption",
+      id: "evt-interrupt",
+      phase: "vad-confirmed",
+      reason: "user_speech",
+      createdAt: 1777359236300,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("parses a recoverable failure event", () => {
+    const result = VoiceRecoverableFailureSchema.safeParse({
+      type: "voice:recoverable-failure",
+      id: "evt-failure",
+      source: "tool",
+      messageKey: "tool_failure",
+      message: "这个操作遇到了问题，需要你决定怎么处理。",
+      retryable: true,
+      createdAt: 1777359236400,
+    });
+
+    expect(result.success).toBe(true);
   });
 });

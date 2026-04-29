@@ -15,6 +15,13 @@ const ListFilesResultSchema = z.object({
   truncated: z.boolean(),
 });
 
+type ListFilesResult = z.infer<typeof ListFilesResultSchema>;
+
+type SpeechShapedListFilesResult = {
+  speech: string;
+  fullResult: ListFilesResult;
+};
+
 function formatCountForSpeech(count: number): string {
   const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
   if (count >= 0 && count < 10) return digits[count] ?? String(count);
@@ -42,8 +49,8 @@ function speechNameForEntry(entry: {
   return normalized;
 }
 
-function formatListFilesResultForSpeech(result: unknown): string {
-  const parsed = ListFilesResultSchema.parse(result);
+function formatListFilesResultForSpeech(result: ListFilesResult): string {
+  const parsed = result;
   const location = parsed.directory === "Desktop" ? "桌面" : "这个目录";
   const names = parsed.entries
     .map((entry) => speechNameForEntry(entry))
@@ -55,6 +62,16 @@ function formatListFilesResultForSpeech(result: unknown): string {
   }
 
   return `${location}共有${formatCountForSpeech(parsed.totalEntries)}个项目，包括 ${names.join("、")}。`;
+}
+
+function shapeListFilesResultForSpeech(
+  result: unknown,
+): SpeechShapedListFilesResult {
+  const parsed = ListFilesResultSchema.parse(result);
+  return {
+    speech: formatListFilesResultForSpeech(parsed),
+    fullResult: parsed,
+  };
 }
 
 export function createDesktopTools(bridge: BridgeProcessor): llm.ToolContext {
@@ -89,7 +106,7 @@ export function createDesktopTools(bridge: BridgeProcessor): llm.ToolContext {
           directory: directory ?? ".",
           maxEntries: 12,
         });
-        return formatListFilesResultForSpeech(result);
+        return shapeListFilesResultForSpeech(result);
       },
     }),
 

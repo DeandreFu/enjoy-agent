@@ -33,6 +33,8 @@ describe("attachVoiceEventForwarding", () => {
       isFinal: true,
       speakerId: null,
       language: "zh",
+      confidence: 0.88,
+      segments: [{ text: "帮我看看今天的任务", confidence: 0.88 }],
       createdAt: 1777359234000,
     });
 
@@ -41,12 +43,18 @@ describe("attachVoiceEventForwarding", () => {
     expect(publishData).toHaveBeenCalledTimes(1);
     const transcriptPayload = JSON.parse(
       new TextDecoder().decode(publishData.mock.calls[0]?.[0]),
-    ) as { type: string; transcript: string; isFinal: boolean };
+    ) as {
+      type: string;
+      transcript: string;
+      isFinal: boolean;
+      confidence: number;
+    };
 
     expect(transcriptPayload).toMatchObject({
       type: "voice:transcript",
       transcript: "帮我看看今天的任务",
       isFinal: true,
+      confidence: 0.88,
     });
   });
 
@@ -74,6 +82,38 @@ describe("attachVoiceEventForwarding", () => {
     expect(payload).toMatchObject({
       type: "voice:agent-state",
       newState: "thinking",
+    });
+  });
+
+  it("publishes confirmed interruption events", async () => {
+    const session = new FakeSession();
+    const publishData = vi.fn().mockResolvedValue(undefined);
+
+    attachVoiceEventForwarding(session as voice.AgentSession, {
+      localParticipant: { publishData },
+    });
+
+    session.emitEvent(voice.AgentSessionEventTypes.OverlappingSpeech, {
+      type: "overlapping_speech",
+      detectedAt: 1777359236000,
+      isInterruption: true,
+      totalDurationInS: 1.1,
+      predictionDurationInS: 0.3,
+      detectionDelayInS: 0.2,
+      probability: 0.91,
+      numRequests: 1,
+    });
+
+    await Promise.resolve();
+
+    const payload = JSON.parse(
+      new TextDecoder().decode(publishData.mock.calls[0]?.[0]),
+    ) as { type: string; phase: string; reason: string };
+
+    expect(payload).toMatchObject({
+      type: "voice:interruption",
+      phase: "vad-confirmed",
+      reason: "user_speech",
     });
   });
 });

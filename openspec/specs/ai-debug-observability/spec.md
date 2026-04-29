@@ -1,8 +1,11 @@
 # ai-debug-observability Specification
 
 ## Purpose
+
 TBD - created by archiving change ai-debug-harness. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Unified NDJSON log substrate
 
 The system SHALL emit all developer-mode logs from every component (Electron main, Electron renderer, agent worker, api-gateway, LiveKit container, Whisper API, Fish Speech API, doctor, and harness) as newline-delimited JSON files written to `.debug/logs/<runId>/<source>.ndjson`, where `<source>` is one of `main`, `renderer`, `agent`, `api-gateway`, `livekit`, `whisper-api`, `fish-speech-api`, `doctor`, `harness`, or `chromium`. Every line SHALL be a valid JSON object with at minimum the fields `ts` (ISO-8601 string), `level` (`debug|info|warn|error`), `source`, `runId`, and `event` (dotted namespace identifier). Optional fields include `correlationId` (the LiveKit room name when applicable) and `payload` (any further structured data).
@@ -139,4 +142,3 @@ After every debug run, `report.json` SHALL include ROI-oriented metrics for AI-a
 - **WHEN** a debug run fails during log scanning
 - **THEN** `report.json` records the first failing source when it can be determined
 - **AND** it records the unmatched error count and matched cookbook count
-

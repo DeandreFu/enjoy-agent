@@ -14,6 +14,14 @@ type UserInputEvent = {
   transcript: string;
   isFinal: boolean;
   language: string | null;
+  confidence?: number;
+  segments?: Array<{
+    text: string;
+    confidence?: number;
+    avgLogprob?: number;
+    startMs?: number;
+    endMs?: number;
+  }>;
   createdAt: number;
 };
 
@@ -50,6 +58,11 @@ type MetricsEvent = {
 type RuntimeErrorEvent = {
   error: unknown;
   createdAt: number;
+};
+
+type OverlappingSpeechEvent = {
+  detectedAt: number;
+  isInterruption: boolean;
 };
 
 let eventCounter = 0;
@@ -93,6 +106,8 @@ export function attachVoiceEventForwarding(
         transcript: event.transcript,
         isFinal: event.isFinal,
         language: event.language,
+        confidence: event.confidence,
+        segments: event.segments,
         createdAt: event.createdAt,
       });
     },
@@ -168,6 +183,20 @@ export function attachVoiceEventForwarding(
         id: nextEventId("voice:error", event.createdAt),
         message: errorMessage(event.error),
         createdAt: event.createdAt,
+      });
+    },
+  );
+
+  session.on(
+    voice.AgentSessionEventTypes.OverlappingSpeech,
+    (eventValue: unknown): void => {
+      const event = eventValue as OverlappingSpeechEvent;
+      publishVoiceEvent(room, {
+        type: "voice:interruption",
+        id: nextEventId("voice:interruption", event.detectedAt),
+        phase: event.isInterruption ? "vad-confirmed" : "energy-detected",
+        reason: "user_speech",
+        createdAt: event.detectedAt,
       });
     },
   );

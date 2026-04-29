@@ -17,6 +17,8 @@ export function createWhisperSTT(): openai.STT {
     baseURL: normalizeOpenAIBaseURL(baseURL),
     apiKey,
     model: "whisper-1",
-    language: "zh",
+    ...(process.env["WHISPER_LANGUAGE"]
+      ? { language: process.env["WHISPER_LANGUAGE"] }
+      : {}),
   });
 }

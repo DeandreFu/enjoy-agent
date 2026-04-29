@@ -24,6 +24,11 @@ import {
   runDesktopListFilesVoiceRepro,
   type DesktopListFilesEvidence,
 } from "./desktop-list-files-repro.js";
+import {
+  isVoiceInteractionReproScenario,
+  runVoiceInteractionRepro,
+  type VoiceInteractionReproEvidence,
+} from "./voice-interaction-repros.js";
 
 async function runStep<T>(
   name: string,
@@ -83,7 +88,10 @@ async function main(): Promise<void> {
   const steps: StepResult[] = [];
   let failedAt: string | null = null;
   let doctorPreflight: DoctorPreflightResult | null = null;
-  let evidence: DesktopListFilesEvidence | null = null;
+  let evidence:
+    | DesktopListFilesEvidence
+    | VoiceInteractionReproEvidence
+    | null = null;
   let errorHits: Awaited<ReturnType<typeof scanErrorsForRun>> = [];
 
   const doctor = await runStep("doctor", () => {
@@ -97,6 +105,10 @@ async function main(): Promise<void> {
     const repro = await runStep("repro", async () => {
       if (scenario === DESKTOP_LIST_FILES_SCENARIO) {
         evidence = await runDesktopListFilesVoiceRepro(runId, root);
+        return evidence;
+      }
+      if (isVoiceInteractionReproScenario(scenario)) {
+        evidence = await runVoiceInteractionRepro(runId, root, scenario);
         return evidence;
       }
       const res = spawnSync(

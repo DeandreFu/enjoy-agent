@@ -1,8 +1,11 @@
 # ai-debug-runbook Specification
 
 ## Purpose
+
 TBD - created by archiving change ai-debug-harness. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Doctor preflight command
 
 The system SHALL provide `pnpm debug:doctor` that runs a sequence of
@@ -171,4 +174,3 @@ The debug runbook SHALL include a cookbook entry for TTS stalls caused by long, 
 - **AND** the same run contains Fish Speech evidence of multi-segment or high-token synthesis for a list-like response
 - **THEN** cookbook matching returns the TTS list-response entry id
 - **AND** the entry's fix pattern names the tool-boundary speech-summary approach
-

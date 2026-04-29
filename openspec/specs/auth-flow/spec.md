@@ -1,8 +1,11 @@
 # auth-flow Specification
 
 ## Purpose
+
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Login page displayed when no session exists
 
 The app SHALL display a Login page as the initial screen when no valid Supabase session is found in `electron-store`.
@@ -58,4 +61,3 @@ The Login page SHALL call `supabase.auth.signInWithPassword({ email, password })
 
 - **WHEN** `storeSet('authToken', token)` is called and the app is restarted
 - **THEN** `storeGet('authToken')` returns the same token
-

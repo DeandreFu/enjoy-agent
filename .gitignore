@@ -5,6 +5,7 @@ node_modules/
 dist/
 dist-electron/
 out/
+apps/desktop-app/release/
 
 # Environment files
 .env

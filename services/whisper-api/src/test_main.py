@@ -50,6 +50,8 @@ async def test_transcription_mock_gpu(transport):
         )
     assert resp.status_code == 200
     assert resp.json()["text"] == "[mock transcription]"
+    assert resp.json()["confidence"] == 1.0
+    assert resp.json()["segments"][0]["text"] == "[mock transcription]"
 
 
 @pytest.mark.asyncio
@@ -63,6 +65,81 @@ async def test_transcription_with_language(transport):
         )
     assert resp.status_code == 200
     assert "text" in resp.json()
+
+
+@pytest.mark.asyncio
+async def test_transcription_accepts_initial_prompt_form_field(transport):
+    wav_bytes = make_wav_bytes()
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/v1/audio/transcriptions",
+            files={"file": ("audio.wav", wav_bytes, "audio/wav")},
+            data={
+                "model": "whisper-1",
+                "initial_prompt": "LiveKit Supabase Electron TypeScript",
+            },
+        )
+    assert resp.status_code == 200
+    assert resp.json()["text"] == "[mock transcription]"
+
+
+@pytest.mark.asyncio
+async def test_transcription_accepts_initial_prompt_header(transport):
+    wav_bytes = make_wav_bytes()
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/v1/audio/transcriptions",
+            headers={"X-Initial-Prompt": "BridgeProcessor AgentSession"},
+            files={"file": ("audio.wav", wav_bytes, "audio/wav")},
+            data={"model": "whisper-1"},
+        )
+    assert resp.status_code == 200
+    assert resp.json()["confidence"] == 1.0
+
+
+@pytest.mark.asyncio
+async def test_transcription_omits_language_for_auto_detection(transport, monkeypatch):
+    import src.main as m
+
+    captured = {}
+
+    def fake_transcribe_audio(audio_bytes, language=None, initial_prompt=None):
+        captured["language"] = language
+        captured["initial_prompt"] = initial_prompt
+        return {
+            "text": "帮我查 LiveKit dispatch",
+            "confidence": 0.87,
+            "segments": [],
+        }
+
+    monkeypatch.setattr(m, "transcribe_audio", fake_transcribe_audio)
+    wav_bytes = make_wav_bytes()
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/v1/audio/transcriptions",
+            files={"file": ("audio.wav", wav_bytes, "audio/wav")},
+            data={"model": "whisper-1"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["language"] is None
+    assert captured["initial_prompt"] is None
+    assert resp.json()["confidence"] == 0.87
+
+
+def test_mock_transcription_returns_segment_diagnostics():
+    from src.transcribe import transcribe_audio
+
+    result = transcribe_audio(make_wav_bytes(), initial_prompt="LiveKit")
+    assert result["text"] == "[mock transcription]"
+    assert result["confidence"] == 1.0
+    assert result["segments"] == [
+        {
+            "text": "[mock transcription]",
+            "confidence": 1.0,
+            "avg_logprob": 0.0,
+        }
+    ]
 
 
 @pytest.mark.asyncio

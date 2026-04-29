@@ -11,7 +11,6 @@ import {
   Room,
   RoomEvent,
   Track,
-  DataPacket_Kind,
   type RemoteTrack,
   type RemoteTrackPublication,
   type RemoteParticipant,
@@ -153,80 +152,72 @@ export function DesktopSessionProvider({
             },
           );
 
-          room.on(
-            RoomEvent.DataReceived,
-            (
-              payload: Uint8Array,
-              _participant?: RemoteParticipant,
-              _kind?: DataPacket_Kind,
-            ) => {
-              try {
-                const text = new TextDecoder().decode(payload);
-                const rawMessage: unknown = JSON.parse(text);
-                const bridgeRequest =
-                  BridgeCallRequestSchema.safeParse(rawMessage);
-                if (bridgeRequest.success) {
-                  window.electronAPI.sendBridgeCallRequest({
-                    sessionId: bridgeRequest.data.sessionId,
-                    fromUserId: bridgeRequest.data.fromUserId,
-                  });
-                  return;
-                }
-
-                const toolCall = BridgeToolCallSchema.safeParse(rawMessage);
-                if (toolCall.success) {
-                  const targetRoom = room;
-                  if (!targetRoom) return;
-                  void window.electronAPI
-                    .executeTool(toolCall.data.toolName, toolCall.data.params)
-                    .then((result) => {
-                      const response = new TextEncoder().encode(
-                        JSON.stringify({
-                          type: "bridge:tool-result",
-                          callId: toolCall.data.callId,
-                          result,
-                        }),
-                      );
-                      void targetRoom.localParticipant.publishData(response, {
-                        reliable: true,
-                      });
-                    })
-                    .catch((err: unknown) => {
-                      const response = new TextEncoder().encode(
-                        JSON.stringify({
-                          type: "bridge:tool-result",
-                          callId: toolCall.data.callId,
-                          result: null,
-                          error:
-                            err instanceof Error
-                              ? err.message
-                              : "Desktop tool execution failed",
-                        }),
-                      );
-                      void targetRoom.localParticipant.publishData(response, {
-                        reliable: true,
-                      });
-                    });
-                  return;
-                }
-
-                const voiceEvent =
-                  VoiceSessionEventSchema.safeParse(rawMessage);
-                if (voiceEvent.success) {
-                  setVoiceEvents((events) =>
-                    [
-                      ...events.filter(
-                        (event) => event.id !== voiceEvent.data.id,
-                      ),
-                      voiceEvent.data,
-                    ].slice(-100),
-                  );
-                }
-              } catch {
-                // ignore malformed messages
+          room.on(RoomEvent.DataReceived, (payload: Uint8Array) => {
+            try {
+              const text = new TextDecoder().decode(payload);
+              const rawMessage: unknown = JSON.parse(text);
+              const bridgeRequest =
+                BridgeCallRequestSchema.safeParse(rawMessage);
+              if (bridgeRequest.success) {
+                window.electronAPI.sendBridgeCallRequest({
+                  sessionId: bridgeRequest.data.sessionId,
+                  fromUserId: bridgeRequest.data.fromUserId,
+                });
+                return;
               }
-            },
-          );
+
+              const toolCall = BridgeToolCallSchema.safeParse(rawMessage);
+              if (toolCall.success) {
+                const targetRoom = room;
+                if (!targetRoom) return;
+                void window.electronAPI
+                  .executeTool(toolCall.data.toolName, toolCall.data.params)
+                  .then((result) => {
+                    const response = new TextEncoder().encode(
+                      JSON.stringify({
+                        type: "bridge:tool-result",
+                        callId: toolCall.data.callId,
+                        result,
+                      }),
+                    );
+                    void targetRoom.localParticipant.publishData(response, {
+                      reliable: true,
+                    });
+                  })
+                  .catch((err: unknown) => {
+                    const response = new TextEncoder().encode(
+                      JSON.stringify({
+                        type: "bridge:tool-result",
+                        callId: toolCall.data.callId,
+                        result: null,
+                        error:
+                          err instanceof Error
+                            ? err.message
+                            : "Desktop tool execution failed",
+                      }),
+                    );
+                    void targetRoom.localParticipant.publishData(response, {
+                      reliable: true,
+                    });
+                  });
+                return;
+              }
+
+              const voiceEvent = VoiceSessionEventSchema.safeParse(rawMessage);
+              if (voiceEvent.success) {
+                setVoiceEvents((events) =>
+                  [
+                    ...events.filter(
+                      (event) => event.id !== voiceEvent.data.id,
+                    ),
+                    voiceEvent.data,
+                  ].slice(-100),
+                );
+              }
+            } catch {
+              // ignore malformed messages
+            }
+          });
 
           await room.connect(LIVEKIT_URL, token);
 

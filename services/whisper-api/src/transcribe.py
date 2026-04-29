@@ -17,6 +17,15 @@ _MAX_AUDIO_SECONDS = 600  # 10 minutes
 _model: "None | _WhisperModel" = None
 
 
+def _confidence_from_avg_logprob(avg_logprob: float | None) -> float:
+    if avg_logprob is None:
+        return 0.0
+    # faster-whisper avg_logprob is usually <= 0. Map a useful operating range
+    # to 0..1 for application-level gating without exposing model internals.
+    confidence = 1.0 + (avg_logprob / 2.0)
+    return float(min(1.0, max(0.0, confidence)))
+
+
 def _resolve_model_id() -> str:
     """Return a local path when pre-downloaded model files are present,
     otherwise fall back to the Systran HuggingFace model ID so that
@@ -47,9 +56,23 @@ def is_model_loaded() -> bool:
     return MOCK_GPU or _model is not None
 
 
-def transcribe_audio(audio_bytes: bytes, language: str | None = None) -> str:
+def transcribe_audio(
+    audio_bytes: bytes,
+    language: str | None = None,
+    initial_prompt: str | None = None,
+) -> dict[str, object]:
     if MOCK_GPU:
-        return "[mock transcription]"
+        return {
+            "text": "[mock transcription]",
+            "confidence": 1.0,
+            "segments": [
+                {
+                    "text": "[mock transcription]",
+                    "confidence": 1.0,
+                    "avg_logprob": 0.0,
+                }
+            ],
+        }
 
     model = load_model()
     if model is None:
@@ -75,6 +98,36 @@ def transcribe_audio(audio_bytes: bytes, language: str | None = None) -> str:
     segments, _info = model.transcribe(
         audio_array,
         language=language,
+        initial_prompt=initial_prompt,
         beam_size=5,
     )
-    return " ".join(segment.text for segment in segments).strip()
+    segment_results = []
+    text_parts = []
+    for segment in segments:
+        text = segment.text.strip()
+        if text:
+            text_parts.append(text)
+        avg_logprob = getattr(segment, "avg_logprob", None)
+        segment_results.append(
+            {
+                "text": segment.text,
+                "confidence": _confidence_from_avg_logprob(avg_logprob),
+                "avg_logprob": avg_logprob,
+                "start": getattr(segment, "start", None),
+                "end": getattr(segment, "end", None),
+            }
+        )
+
+    confidence_values = [
+        segment["confidence"] for segment in segment_results if isinstance(segment["confidence"], float)
+    ]
+    confidence = (
+        float(sum(confidence_values) / len(confidence_values))
+        if confidence_values
+        else 0.0
+    )
+    return {
+        "text": " ".join(text_parts).strip(),
+        "confidence": confidence,
+        "segments": segment_results,
+    }

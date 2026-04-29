@@ -1,8 +1,11 @@
 # dashboard-ui Specification
 
 ## Purpose
+
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Dashboard displays device status card
 
 The Dashboard page SHALL render a shadcn `Card` displaying the device ID (from `useDesktopSession`), a connection `Badge`, and a Connect/Disconnect `Button`.
@@ -49,4 +52,3 @@ The Dashboard SHALL display the `deviceId` string in a `Tooltip` and provide a "
 
 - **WHEN** the user selects "Sign out" from the dropdown
 - **THEN** `signOut()` is called, the stored token is cleared, and the app navigates to `"login"`
-

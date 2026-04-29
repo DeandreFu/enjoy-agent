@@ -53,7 +53,9 @@ async def transcriptions(
     file: UploadFile = File(...),
     model: str = Form(default="whisper-1"),
     language: str | None = Form(default=None),
+    initial_prompt: str | None = Form(default=None),
     authorization: str | None = Header(default=None),
+    x_initial_prompt: str | None = Header(default=None),
 ):
     verify_auth(authorization)
 
@@ -66,11 +68,15 @@ async def transcriptions(
         )
 
     try:
-        text = transcribe_audio(audio_bytes, language=language)
+        result = transcribe_audio(
+            audio_bytes,
+            language=language,
+            initial_prompt=initial_prompt or x_initial_prompt,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=500, detail=f"Transcription failed: {exc}") from exc
 
-    return JSONResponse({"text": text})
+    return JSONResponse(result)
