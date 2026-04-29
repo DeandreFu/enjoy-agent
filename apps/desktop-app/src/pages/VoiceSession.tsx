@@ -1,9 +1,13 @@
-import { useState, useEffect, type JSX } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import {
   Activity,
   Check,
   MessageSquareText,
+  Mic,
+  MicOff,
   Monitor,
+  PanelRightOpen,
+  RotateCcw,
   ShieldAlert,
   X,
 } from "lucide-react";
@@ -19,6 +23,13 @@ import { VoiceOrb } from "@/components/VoiceOrb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -29,10 +40,23 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  createVoiceSurfacePresentation,
+  formatVoiceActivityLabel,
+  type TranscriptReview,
+  type VoiceSurfacePresentation,
+} from "@/lib/voice-surface";
 
 type Props = {
   onDisconnect: () => void;
@@ -40,6 +64,7 @@ type Props = {
 };
 
 const CONVERSATION_STORAGE_KEY = "voice-session:messages";
+const SEMANTIC_DUPLICATE_WINDOW_MS = 2_500;
 
 const ConversationMessageSchema = z.object({
   id: z.string(),
@@ -49,45 +74,8 @@ const ConversationMessageSchema = z.object({
 });
 
 const ConversationMessagesSchema = z.array(ConversationMessageSchema);
-const SEMANTIC_DUPLICATE_WINDOW_MS = 2_500;
 
 type ConversationMessage = z.infer<typeof ConversationMessageSchema>;
-
-function latestAgentState(voiceEvents: VoiceSessionEvent[]): string | null {
-  const event = [...voiceEvents]
-    .reverse()
-    .find((item) => item.type === "voice:agent-state");
-  return event?.type === "voice:agent-state" ? event.newState : null;
-}
-
-function eventLabel(event: VoiceSessionEvent): string {
-  switch (event.type) {
-    case "voice:agent-state":
-      return `Agent ${event.newState}`;
-    case "voice:user-state":
-      return `User ${event.newState}`;
-    case "voice:transcript":
-      return event.isFinal
-        ? `Final transcript: ${event.transcript}`
-        : `Live transcript: ${event.transcript}`;
-    case "voice:clarification":
-      return `Clarification ${Math.round(event.confidence * 100)}%: ${event.transcript}`;
-    case "voice:interruption":
-      return event.reason === "user_speech"
-        ? "Interrupted by user speech"
-        : `Interruption ${event.reason}`;
-    case "voice:recoverable-failure":
-      return `Recoverable ${event.source} failure`;
-    case "voice:message":
-      return `${event.role}: ${event.content}`;
-    case "voice:metric":
-      return event.durationMs
-        ? `${event.metricType} ${Math.round(event.durationMs)}ms`
-        : event.metricType;
-    case "voice:error":
-      return `Error: ${event.message}`;
-  }
-}
 
 function normalizedContent(content: string): string {
   return content.trim().replace(/\s+/g, " ");
@@ -134,6 +122,177 @@ function auditDecisionVariant(
   return "default";
 }
 
+function formatClock(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString();
+}
+
+function ActivityPanel({
+  runtimeEvents,
+  toolEntries,
+}: {
+  runtimeEvents: VoiceSessionEvent[];
+  toolEntries: ToolAuditEntry[];
+}): JSX.Element {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" aria-label="Activity panel">
+      <div className="flex items-center gap-2 px-4 py-3 text-xs font-semibold text-muted-foreground">
+        <Activity className="h-3.5 w-3.5" />
+        Activity
+      </div>
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="flex flex-col">
+          {runtimeEvents.length === 0 ? (
+            <div className="px-4 py-3 text-xs text-muted-foreground">
+              Waiting for voice events...
+            </div>
+          ) : (
+            runtimeEvents.map((event) => (
+              <div key={event.id}>
+                <div className="flex flex-col gap-1 px-4 py-3">
+                  <span className="text-xs text-foreground">
+                    {formatVoiceActivityLabel(event)}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {formatClock(event.createdAt)}
+                  </span>
+                </div>
+                <Separator />
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="px-4 pb-2 pt-4 text-xs font-semibold text-muted-foreground">
+          Tool audit
+        </div>
+        <div className="flex flex-col">
+          {toolEntries.length === 0 ? (
+            <div className="px-4 py-3 text-xs text-muted-foreground">
+              No desktop tool calls yet.
+            </div>
+          ) : (
+            toolEntries.map((entry) => (
+              <div key={entry.id ?? `${entry.toolName}-${entry.timestamp}`}>
+                <div className="flex flex-col gap-2 px-4 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    <Badge
+                      variant={auditDecisionVariant(entry.decision)}
+                      className="text-xs"
+                    >
+                      {entry.decision}
+                    </Badge>
+                    <Badge
+                      variant={riskBadgeVariant(entry.riskLevel)}
+                      className="text-xs"
+                    >
+                      {entry.riskLevel}
+                    </Badge>
+                  </div>
+                  <span className="text-xs font-medium text-foreground">
+                    {formatVoiceActivityLabel(entry)}
+                  </span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                    {entry.summary}
+                  </span>
+                </div>
+                <Separator />
+              </div>
+            ))
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
+
+function TranscriptReviewPanel({
+  review,
+  clarification,
+}: {
+  review: TranscriptReview | null;
+  clarification: VoiceSurfacePresentation["clarification"];
+}): JSX.Element | null {
+  if (!review && !clarification) return null;
+
+  return (
+    <Card size="sm" className="rounded-lg">
+      <CardHeader>
+        <CardTitle>Review transcript</CardTitle>
+        <CardDescription>
+          {review?.confidenceLabel ?? "Clarification requested"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+          {review?.text ?? clarification?.transcript}
+        </div>
+        {review?.segments.length ? (
+          <div className="grid gap-2">
+            {review.segments.map((segment) => (
+              <div
+                key={`${segment.text}-${segment.startLabel ?? "start"}`}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-xs"
+              >
+                <span className="truncate text-foreground">{segment.text}</span>
+                <span className="text-muted-foreground">
+                  {segment.confidenceLabel}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {clarification ? (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary">
+              Use heard text
+            </Button>
+            <Button size="sm" variant="outline">
+              Mark incorrect
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecoveryPanel({
+  recovery,
+  onRetry,
+  onDismiss,
+}: {
+  recovery: VoiceSurfacePresentation["recovery"];
+  onRetry: () => void;
+  onDismiss: () => void;
+}): JSX.Element | null {
+  if (!recovery) return null;
+
+  return (
+    <Card size="sm" className="rounded-lg border-destructive/30">
+      <CardHeader>
+        <CardTitle>Recovery needed</CardTitle>
+        <CardDescription>{`Source: ${recovery.source}`}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm leading-6 text-foreground">{recovery.message}</p>
+        <div className="flex flex-wrap gap-2">
+          {recovery.retryable ? (
+            <Button size="sm" onClick={onRetry}>
+              <RotateCcw />
+              Retry
+            </Button>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={onDismiss}>
+            <X />
+            Dismiss
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function VoiceSession({ onDisconnect }: Props): JSX.Element {
   const { connectionStatus, deviceId, disconnect, voiceEvents } =
     useDesktopSession();
@@ -144,6 +303,9 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
   const [conversationMessages, setConversationMessages] = useState<
     ConversationMessage[]
   >([]);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isActivitySheetOpen, setIsActivitySheetOpen] = useState(false);
+  const [dismissedFailureIds, setDismissedFailureIds] = useState<string[]>([]);
 
   useEffect(() => {
     void window.electronAPI.storeGet(CONVERSATION_STORAGE_KEY).then((value) => {
@@ -272,6 +434,24 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
     });
   }, []);
 
+  const presentation = useMemo(
+    () =>
+      createVoiceSurfacePresentation({
+        connectionStatus,
+        voiceEvents,
+        confirmationRequests,
+        toolEntries,
+      }),
+    [connectionStatus, confirmationRequests, toolEntries, voiceEvents],
+  );
+
+  const activeConfirmation = presentation.activeConfirmation;
+  const runtimeEvents = voiceEvents.slice(-30).reverse();
+  const activeRecovery =
+    presentation.recovery && !dismissedFailureIds.includes(presentation.recovery.id)
+      ? presentation.recovery
+      : null;
+
   const handleDisconnect = async (): Promise<void> => {
     await disconnect();
     onDisconnect();
@@ -293,9 +473,9 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
 
   const statusLabel =
     connectionStatus === "connected"
-      ? "● Connected"
+      ? "Connected"
       : connectionStatus === "connecting"
-        ? "Connecting…"
+        ? "Connecting"
         : "Disconnected";
 
   const statusVariant =
@@ -305,29 +485,17 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
         ? ("destructive" as const)
         : ("secondary" as const);
 
-  const agentState = latestAgentState(voiceEvents);
-  const agentStatusText = agentState
-    ? `Agent ${agentState}`
-    : connectionStatus === "connected"
-      ? "Agent listening"
-      : "Agent offline";
-  const runtimeEvents = voiceEvents.slice(-30).reverse();
-  const activeConfirmation = confirmationRequests[0] ?? null;
-
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <Dialog open={Boolean(activeConfirmation)}>
-        {activeConfirmation && (
+        {activeConfirmation ? (
           <DialogContent showCloseButton={false}>
             <DialogHeader>
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-destructive" />
                 <DialogTitle>Approve Desktop Tool</DialogTitle>
                 <Tooltip>
-                  <TooltipTrigger
-                    aria-label="Tool risk"
-                    className="inline-flex"
-                  >
+                  <TooltipTrigger aria-label="Tool risk" className="inline-flex">
                     <Badge
                       variant={riskBadgeVariant(activeConfirmation.riskLevel)}
                     >
@@ -353,47 +521,50 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
             <DialogFooter>
               <Button
                 variant="destructive"
-                onClick={() =>
-                  void handleToolConfirmation(activeConfirmation, false)
-                }
+                onClick={() => void handleToolConfirmation(activeConfirmation, false)}
               >
                 <X />
                 Deny
               </Button>
               <Button
-                onClick={() =>
-                  void handleToolConfirmation(activeConfirmation, true)
-                }
+                onClick={() => void handleToolConfirmation(activeConfirmation, true)}
               >
                 <Check />
                 Approve
               </Button>
             </DialogFooter>
           </DialogContent>
-        )}
+        ) : null}
       </Dialog>
 
-      {/* Header */}
-      <header className="flex items-center justify-between border-b border-border px-6 py-3">
+      <Sheet open={isActivitySheetOpen} onOpenChange={setIsActivitySheetOpen}>
+        <SheetContent className="w-[min(28rem,92vw)]" side="right">
+          <SheetHeader>
+            <SheetTitle>Activity details</SheetTitle>
+            <SheetDescription>
+              Runtime events, transcript signals, and desktop tool audit.
+            </SheetDescription>
+          </SheetHeader>
+          <ActivityPanel runtimeEvents={runtimeEvents} toolEntries={toolEntries} />
+        </SheetContent>
+      </Sheet>
+
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 md:px-6">
         <span className="text-base font-semibold">VoiceAgent</span>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2">
           <Badge
             variant={statusVariant}
-            className={
-              connectionStatus === "connected"
-                ? "bg-green-600 hover:bg-green-600"
-                : undefined
-            }
+            className={connectionStatus === "connected" ? "bg-green-600" : undefined}
           >
             {statusLabel}
           </Badge>
 
-          {deviceId && (
+          {deviceId ? (
             <Tooltip>
               <TooltipTrigger
                 aria-label="Device ID"
-                className="flex items-center rounded p-1 text-muted-foreground hover:text-foreground transition-colors"
+                className="flex items-center rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Monitor className="h-4 w-4" />
               </TooltipTrigger>
@@ -401,151 +572,144 @@ export function VoiceSession({ onDisconnect }: Props): JSX.Element {
                 <p className="font-mono text-xs">{deviceId}</p>
               </TooltipContent>
             </Tooltip>
-          )}
+          ) : null}
 
           <Button
             variant="outline"
-            size="sm"
-            onClick={() => void handleDisconnect()}
+            size="icon-sm"
+            aria-label="Open activity details"
+            className="xl:hidden"
+            onClick={() => setIsActivitySheetOpen(true)}
           >
-            Disconnect
+            <PanelRightOpen />
           </Button>
         </div>
       </header>
 
-      {/* Main content — two-column */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center justify-between border-b border-border px-6 py-3">
-            <div className="flex items-center gap-3">
-              <VoiceOrb
-                isActive={connectionStatus === "connected"}
-                size={56}
-                label={
-                  connectionStatus === "connected"
-                    ? "Talk to your AI assistant"
-                    : "Not connected"
-                }
-              />
-              <div className="flex flex-col">
-                <span className="text-sm font-medium">{agentStatusText}</span>
-                <span className="text-xs text-muted-foreground">
-                  Speak naturally; transcripts, replies, and runtime events
-                  appear below.
-                </span>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_22rem]">
+        <section aria-label="Live voice controls" className="min-h-0">
+          <Card className="h-full rounded-lg">
+            <CardHeader>
+              <CardTitle>{presentation.stateLabel}</CardTitle>
+              <CardDescription>{presentation.stateDescription}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex h-full min-h-0 flex-col gap-4">
+              <div className="flex items-center justify-center py-2">
+                <VoiceOrb
+                  state={presentation.orbState}
+                  label={presentation.stateLabel}
+                  size={96}
+                />
               </div>
-            </div>
-          </div>
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-5">
-              {conversationMessages.length === 0 ? (
-                <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                  <MessageSquareText className="h-8 w-8" />
-                  <p className="text-sm">Conversation will appear here.</p>
-                </div>
-              ) : (
-                conversationMessages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={
-                      message.role === "user"
-                        ? "flex justify-end"
-                        : "flex justify-start"
-                    }
-                  >
-                    <div
-                      className={
-                        message.role === "user"
-                          ? "max-w-[78%] rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
-                          : "max-w-[78%] rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground"
-                      }
-                    >
-                      <div className="mb-1 text-[11px] font-medium opacity-70">
-                        {message.role === "user" ? "You" : "VoiceAgent"}
-                      </div>
-                      <p className="whitespace-pre-wrap wrap-break-word leading-6">
-                        {message.content}
-                      </p>
-                    </div>
+              <div className="grid gap-2">
+                <Button
+                  variant={isMuted ? "secondary" : "outline"}
+                  onClick={() => setIsMuted((current) => !current)}
+                  disabled={!presentation.actions.canMute}
+                >
+                  {isMuted ? <MicOff /> : <Mic />}
+                  {isMuted ? "Muted" : "Mute"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void handleDisconnect()}
+                  disabled={!presentation.actions.canDisconnect}
+                >
+                  Disconnect
+                </Button>
+              </div>
+
+              <Separator />
+
+              <div className="flex flex-col gap-3">
+                <TranscriptReviewPanel
+                  review={presentation.transcriptReview}
+                  clarification={presentation.clarification}
+                />
+                <RecoveryPanel
+                  recovery={activeRecovery}
+                  onRetry={() =>
+                    activeRecovery
+                      ? setDismissedFailureIds((ids) =>
+                          ids.filter((id) => id !== activeRecovery.id),
+                        )
+                      : undefined
+                  }
+                  onDismiss={() =>
+                    activeRecovery
+                      ? setDismissedFailureIds((ids) => [
+                          ...ids,
+                          activeRecovery.id,
+                        ])
+                      : undefined
+                  }
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <main aria-label="Conversation timeline" className="min-h-0">
+          <Card className="h-full rounded-lg">
+            <CardHeader className="border-b border-border">
+              <CardTitle>Conversation</CardTitle>
+              <CardDescription>
+                Speech-safe transcript, clarification, and assistant replies.
+              </CardDescription>
+            </CardHeader>
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5 md:px-6">
+                {conversationMessages.length === 0 ? (
+                  <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                    <MessageSquareText className="h-8 w-8" />
+                    <p className="text-sm">Conversation will appear here.</p>
                   </div>
-                ))
-              )}
-            </div>
-          </ScrollArea>
+                ) : (
+                  conversationMessages.map((message) => {
+                    const needsReview =
+                      presentation.transcriptReview?.id === message.id;
+                    return (
+                      <div
+                        key={message.id}
+                        className={
+                          message.role === "user"
+                            ? "flex justify-end"
+                            : "flex justify-start"
+                        }
+                      >
+                        <div
+                          className={
+                            message.role === "user"
+                              ? "max-w-[78%] rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
+                              : "max-w-[78%] rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground"
+                          }
+                        >
+                          <div className="mb-1 flex items-center gap-2 text-[11px] font-medium opacity-80">
+                            <span>
+                              {message.role === "user" ? "You" : "VoiceAgent"}
+                            </span>
+                            {needsReview ? (
+                              <Badge variant="secondary">Needs review</Badge>
+                            ) : null}
+                          </div>
+                          <p className="whitespace-pre-wrap wrap-break-word leading-6">
+                            {message.content}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </ScrollArea>
+          </Card>
         </main>
 
-        <aside className="flex min-h-0 w-80 flex-col border-l border-border">
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
-            <Activity className="h-3.5 w-3.5" />
-            Runtime Log
-          </div>
-
-          <ScrollArea className="min-h-0 flex-1">
-            {runtimeEvents.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">
-                Waiting for voice events…
-              </div>
-            ) : (
-              runtimeEvents.map((event) => (
-                <div key={event.id}>
-                  <div className="flex flex-col gap-1 px-3 py-2">
-                    <span className="text-xs text-foreground">
-                      {eventLabel(event)}
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {new Date(event.createdAt).toLocaleTimeString()}
-                    </span>
-                  </div>
-                  <Separator />
-                </div>
-              ))
-            )}
-          </ScrollArea>
-
-          <div className="border-y border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
-            Tool Audit
-          </div>
-
-          <ScrollArea className="max-h-60">
-            {toolEntries.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">
-                No desktop tool calls yet.
-              </div>
-            ) : (
-              toolEntries.map((entry) => (
-                <div key={entry.id ?? `${entry.toolName}-${entry.timestamp}`}>
-                  <div className="flex flex-col gap-1 px-3 py-2">
-                    <div className="flex flex-wrap gap-1">
-                      <Badge
-                        variant={auditDecisionVariant(entry.decision)}
-                        className="w-fit text-xs"
-                      >
-                        {entry.decision}
-                      </Badge>
-                      <Badge
-                        variant={riskBadgeVariant(entry.riskLevel)}
-                        className="w-fit text-xs"
-                      >
-                        {entry.riskLevel}
-                      </Badge>
-                    </div>
-                    <span className="text-xs text-foreground">
-                      {entry.toolName}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {new Date(entry.timestamp).toLocaleTimeString()} ·{" "}
-                      {entry.durationMs}ms
-                    </span>
-                    <span className="line-clamp-2 text-xs text-muted-foreground">
-                      {entry.summary}
-                    </span>
-                  </div>
-                  <Separator />
-                </div>
-              ))
-            )}
-          </ScrollArea>
+        <aside className="hidden min-h-0 xl:flex">
+          <Card className="h-full w-full rounded-lg">
+            <ActivityPanel runtimeEvents={runtimeEvents} toolEntries={toolEntries} />
+          </Card>
         </aside>
       </div>
     </div>

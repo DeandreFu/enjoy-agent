@@ -44,7 +44,7 @@ async function createWorkspace(): Promise<{
 function createTestWindow(): ToolConfirmationWindow {
   return {
     webContents: {
-      send: vi.fn((_channel: string, _payload: unknown) => undefined),
+      send: vi.fn(() => undefined),
     },
   };
 }

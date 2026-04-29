@@ -71,9 +71,17 @@ describe("VoiceSession", () => {
 
   it("passes isActive=true to VoiceOrb when connected", () => {
     render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
-    // VoiceOrb renders with the active aria-label when connected
+    expect(screen.getByRole("img", { name: /thinking/i })).toBeInTheDocument();
+  });
+
+  it("renders conversation, control, and activity regions", () => {
+    render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
+
+    expect(screen.getByLabelText("Live voice controls")).toBeInTheDocument();
+    expect(screen.getByLabelText("Conversation timeline")).toBeInTheDocument();
+    expect(screen.getByLabelText("Activity panel")).toBeInTheDocument();
     expect(
-      screen.getByRole("img", { name: "Talk to your AI assistant" }),
+      screen.getByRole("button", { name: /open activity details/i }),
     ).toBeInTheDocument();
   });
 
@@ -119,9 +127,11 @@ describe("VoiceSession", () => {
     render(<VoiceSession onDisconnect={vi.fn()} onSignOut={vi.fn()} />);
 
     expect(
-      await screen.findByText("我听到的是「查询下桌面有那些实验」，请确认？"),
-    ).toBeInTheDocument();
+      await screen.findAllByText("我听到的是「查询下桌面有那些实验」，请确认？"),
+    ).not.toHaveLength(0);
     expect(screen.getByText(/Clarification 42%/)).toBeInTheDocument();
+    expect(screen.getByText("Review transcript")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /use heard text/i })).toBeInTheDocument();
   });
 
   it("shows interruption and recoverable failure runtime feedback", async () => {
@@ -151,9 +161,12 @@ describe("VoiceSession", () => {
       await screen.findByText("Interrupted by user speech"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("这个操作遇到了问题，需要你决定怎么处理。"),
-    ).toBeInTheDocument();
+      screen.getAllByText("这个操作遇到了问题，需要你决定怎么处理。"),
+    ).not.toHaveLength(0);
     expect(screen.getByText("Recoverable tool failure")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
   });
 
   it("approves pending desktop tool confirmations", async () => {

@@ -45,4 +45,34 @@ describe("VoiceOrb", () => {
     expect(svg).toHaveAttribute("width", "128");
     expect(svg).toHaveAttribute("height", "128");
   });
+
+  it.each([
+    ["idle", "Ready"],
+    ["listening", "Listening"],
+    ["holding", "Holding"],
+    ["thinking", "Thinking"],
+    ["speaking", "Speaking"],
+    ["interrupted", "Interrupted"],
+    ["recovering", "Recovering"],
+    ["error", "Error"],
+  ] as const)("renders the %s state with text", (state, text) => {
+    render(<VoiceOrb state={state} />);
+
+    expect(screen.getByRole("img", { name: text })).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("keeps a stable frame for long labels", () => {
+    render(
+      <VoiceOrb
+        state="recovering"
+        label="Recovering from a very long tool execution failure state"
+      />,
+    );
+
+    expect(screen.getByTestId("voice-orb-frame")).toHaveClass("size-28");
+    expect(screen.getByText(/Recovering from a very long/)).toHaveClass(
+      "truncate",
+    );
+  });
 });
