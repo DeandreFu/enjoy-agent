@@ -1,4 +1,4 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: VoiceOrb renders as a state-driven dot
 
@@ -24,6 +24,17 @@
 - **WHEN** `opacity={0.3}` is passed
 - **THEN** the orb marks itself as faded via `data-faded="true"` and CSS applies the opacity transition
 
+### Requirement: VoiceOrb uses only CSS (no external animation library)
+
+The component SHALL NOT import any third-party animation library (Framer Motion, GSAP, etc.). All animation is achieved via a co-located CSS file and CSS custom properties; no SVG or Tailwind animation class is required for the orb itself.
+
+#### Scenario: Bundle remains free of animation libraries
+
+- **WHEN** the renderer bundle is built
+- **THEN** no animation library (framer-motion, gsap, react-spring) appears in the dependency graph
+
+## MODIFIED Requirements
+
 ### Requirement: VoiceOrb is accessible
 
 The orb element SHALL include `role="img"` and an `aria-label` derived from the current `state` (e.g., "Voice agent is listening", "Voice agent is idle", "Voice agent encountered an error").
@@ -38,11 +49,16 @@ The orb element SHALL include `role="img"` and an `aria-label` derived from the 
 - **WHEN** `state="error"`
 - **THEN** the SVG `aria-label` reads "Voice agent encountered an error"
 
-### Requirement: VoiceOrb uses only CSS (no external animation library)
+## REMOVED Requirements
 
-The component SHALL NOT import any third-party animation library (Framer Motion, GSAP, etc.). All animation is achieved via a co-located CSS file and CSS custom properties; no SVG or Tailwind animation class is required for the orb itself.
+### Requirement: VoiceOrb renders as animated SVG ring
 
-#### Scenario: Bundle remains free of animation libraries
+**Reason**: The floating island uses a semantic state dot rather than a large SVG voice badge.
 
-- **WHEN** the renderer bundle is built
-- **THEN** no animation library (framer-motion, gsap, react-spring) appears in the dependency graph
+**Migration**: Use `VoiceOrb` with `state` and CSS-driven token styling.
+
+### Requirement: VoiceOrb uses only Tailwind + SVG (no external animation library)
+
+**Reason**: The orb no longer renders SVG chrome or Tailwind animation classes.
+
+**Migration**: Use the co-located `VoiceOrb.css` state animations.

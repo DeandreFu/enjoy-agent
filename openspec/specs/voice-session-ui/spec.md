@@ -3,51 +3,72 @@
 ## Purpose
 
 TBD - created by archiving change desktop-voice-ui. Update Purpose after archive.
-
 ## Requirements
+### Requirement: VoiceSession surface renders as a floating island
 
-### Requirement: VoiceSession page shows VoiceOrb in center
+The desktop voice session SHALL render as a small frameless transparent always-on-top window ("floating island") whose entire contents are a state-driven `VoiceOrb` (collapsed phase) or a dark-only 320px panel containing live transcript, current task/confirmation, and compact actions (expanded phase). It SHALL NOT render a multi-zone work surface, conversation timeline, transcript review accordion, or activity log inside the orb window.
 
-The VoiceSession page SHALL display the `VoiceOrb` component centered on screen, transitioning to `isActive={true}` when `connectionStatus === "connected"`.
+#### Scenario: Collapsed phase shows only the orb
 
-#### Scenario: Orb is active when connected
+- **WHEN** the island is in the `collapsed` phase
+- **THEN** the rendered tree contains the `VoiceOrb` component and no shadcn `Card`, `Sheet`, or `Dialog` components
+- **AND** the orb is positioned in a corner of the window with no surrounding chrome
 
-- **WHEN** `connectionStatus === "connected"`
-- **THEN** `<VoiceOrb isActive={true} />` renders with the pulsing ring animation
+#### Scenario: Expanded phase shows minimal panel
 
-#### Scenario: Orb is inactive when connecting
+- **WHEN** the island transitions to the `expanded` phase
+- **THEN** a 320px-wide panel renders with a 44px header, compact transcript/connection/confirmation body, and a 44px-style action row
+- **AND** no conversation timeline, transcript review accordion, recovery panel, or activity log appears in the panel
 
-- **WHEN** `connectionStatus === "connecting"`
-- **THEN** `<VoiceOrb isActive={false} />` renders in static state with a `Skeleton` placeholder label "Connecting to AI…"
+#### Scenario: Sticky-expanded phase for clarification, recovery, or tool confirmation
 
-### Requirement: VoiceSession header shows connection status badge
+- **WHEN** the surface state is `clarifying`, `recovering`, or a `ToolConfirmationRequest` is pending
+- **THEN** the island enters the `expanded-sticky` phase
+- **AND** does not auto-collapse until the user acknowledges (approve, deny, dismiss, or interrupt)
 
-The page header SHALL use shadcn `Badge` to show the current status and a `Tooltip` on the device ID, matching Dashboard header pattern.
+### Requirement: Panel opens only on user intent or blocking confirmation
 
-#### Scenario: Header badge reflects connection status
+The island SHALL keep listening, thinking, and speaking as orb-only states until the user clicks the orb. A pending `ToolConfirmationRequest` SHALL still force `expanded-sticky` because it blocks the tool pipeline. The panel SHALL auto-collapse 8 seconds after user inactivity unless a confirmation is showing.
 
-- **WHEN** `connectionStatus` changes
-- **THEN** the `Badge` text and variant update accordingly (idle → gray, connecting → yellow, connected → green)
+#### Scenario: Listening transition stays orb-only
 
-### Requirement: Tool-call activity panel in sidebar
+- **WHEN** `surfaceState` transitions from `idle` to `listening`
+- **THEN** the island remains in the `collapsed` phase and the orb changes to the listening visual state
 
-The right sidebar SHALL use shadcn `ScrollArea` to display the tool call log. Each entry SHALL use shadcn `Badge` for tool name and `Separator` between entries.
+#### Scenario: Idle return triggers auto-collapse after 8 seconds
 
-#### Scenario: Tool entries render with badges
+- **WHEN** `surfaceState` returns to `idle` and the user issues no intent for 8000ms
+- **THEN** the island returns to the `collapsed` phase
 
-- **WHEN** `getToolHistory()` returns entries
-- **THEN** each entry shows a `Badge` with `tool_name`, a timestamp in `JetBrains Mono` font, and a red `Badge` variant `"destructive"` for errors
+### Requirement: Interrupt action is a first-class control
 
-#### Scenario: Empty state shown when no tool calls
+The expanded panel SHALL include one Interrupt button while speaking or while a confirmation is pending. On click it invokes a single IPC channel `island:interrupt` that hard-stops the current agent utterance, auto-denies any in-flight tool confirmation, and transitions the surface state to `interrupted`.
 
-- **WHEN** no tool executions exist
-- **THEN** the sidebar shows a `Skeleton` placeholder with text "Waiting for tool activity…"
+#### Scenario: Interrupt during speaking
 
-### Requirement: Disconnect button in header
+- **WHEN** the surface state is `speaking` and the user clicks Interrupt
+- **THEN** `island:interrupt` is invoked exactly once
+- **AND** any pending `ToolConfirmationRequest` is auto-denied
+- **AND** the surface state transitions to `interrupted`
 
-The VoiceSession header SHALL include a `Button` variant `"outline"` labeled "Disconnect" that calls `useDesktopSession.disconnect()` and navigates back to Dashboard.
+#### Scenario: Interrupt has accessible title
 
-#### Scenario: Disconnect navigates to dashboard
+- **WHEN** the Interrupt button renders
+- **THEN** the button title describes hard-stop semantics ("Stop the current response and any running tool")
 
-- **WHEN** the user clicks "Disconnect"
-- **THEN** `disconnect()` is called and the app navigates to `"dashboard"`
+### Requirement: Tool confirmation renders inline in the panel
+
+When a `ToolConfirmationRequest` arrives, the island SHALL force-expand and render the confirmation block inline inside the panel — replacing the transcript area for the duration. It SHALL NOT open a centered shadcn `Dialog` for tool confirmation.
+
+#### Scenario: Confirmation arrives while collapsed
+
+- **WHEN** a `ToolConfirmationRequest` arrives and the island is `collapsed`
+- **THEN** the island enters the `expanded-sticky` phase
+- **AND** the panel renders the tool preview and Deny/Confirm buttons in place of the live transcript area
+
+#### Scenario: Confirm/Deny dispatches IPC
+
+- **WHEN** the user clicks Confirm or Deny
+- **THEN** the existing `tool-confirmation:respond` IPC channel is invoked with the matching `requestId`
+- **AND** the panel returns to its normal layout
+

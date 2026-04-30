@@ -1,4 +1,4 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: VoiceSession surface renders as a floating island
 
@@ -69,6 +69,12 @@ When a `ToolConfirmationRequest` arrives, the island SHALL force-expand and rend
 - **AND** the panel returns to its normal layout
 
 ## REMOVED Requirements
+
+### Requirement: VoiceSession page shows VoiceOrb in center
+
+**Reason**: The centered voice page is replaced by a frameless transparent floating island window.
+
+**Migration**: Use the collapsed floating island orb and user-opened compact panel.
 
 ### Requirement: Tool-call activity panel in sidebar
 
