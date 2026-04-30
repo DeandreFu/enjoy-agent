@@ -57,4 +57,4 @@
 - [x] 9.2 Run `pnpm --filter desktop-app test` and ensure all unit tests pass.
 - [x] 9.3 Run `pnpm --filter desktop-app test:e2e -- floating-island` and ensure E2E passes.
 - [ ] 9.4 Manually launch the desktop app, verify orb appears in bottom-right, expand panel works, interrupt works, idle-fade works after 5s. Record outcome in commit message.
-- [ ] 9.5 Commit as `feat(desktop): floating-island voice surface` with a body summarizing the paradigm shift and listing the spec deltas.
+- [x] 9.5 Commit as `feat(desktop): floating-island voice surface` with a body summarizing the paradigm shift and listing the spec deltas.
