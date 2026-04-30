@@ -3,6 +3,7 @@ import io
 import pathlib
 import numpy as np
 import soundfile as sf
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -15,6 +16,47 @@ MOCK_GPU = os.environ.get("MOCK_GPU", "false").lower() == "true"
 _MAX_AUDIO_SECONDS = 600  # 10 minutes
 
 _model: "None | _WhisperModel" = None
+
+
+@dataclass(frozen=True)
+class WhisperRuntimeOptions:
+    compute_type: str
+    beam_size: int
+    vad_filter: bool
+    cpu_threads: int
+    num_workers: int
+
+
+def _resolve_int_env(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+    try:
+        value = int(raw_value)
+    except ValueError:
+        return default
+    return min(maximum, max(minimum, value))
+
+
+def _resolve_bool_env(name: str, default: bool) -> bool:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+    return raw_value.lower() in {"1", "true", "yes", "on"}
+
+
+def resolve_runtime_options() -> WhisperRuntimeOptions:
+    compute_type = os.environ.get("WHISPER_COMPUTE_TYPE", "float16").lower()
+    if compute_type not in {"float16", "int8_float16", "int8"}:
+        compute_type = "float16"
+
+    return WhisperRuntimeOptions(
+        compute_type=compute_type,
+        beam_size=_resolve_int_env("WHISPER_BEAM_SIZE", 5, 1, 10),
+        vad_filter=_resolve_bool_env("WHISPER_VAD_FILTER", False),
+        cpu_threads=_resolve_int_env("WHISPER_CPU_THREADS", 4, 1, 16),
+        num_workers=_resolve_int_env("WHISPER_NUM_WORKERS", 1, 1, 4),
+    )
 
 
 def _confidence_from_avg_logprob(avg_logprob: float | None) -> float:
@@ -43,11 +85,14 @@ def load_model() -> "None | _WhisperModel":
     if _model is None:
         from faster_whisper import WhisperModel
         model_id = _resolve_model_id()
+        options = resolve_runtime_options()
         _model = WhisperModel(
             model_id,
             device="cuda",
-            compute_type="int8",
+            compute_type=options.compute_type,
             download_root=MODEL_PATH,
+            cpu_threads=options.cpu_threads,
+            num_workers=options.num_workers,
         )
     return _model
 
@@ -99,7 +144,8 @@ def transcribe_audio(
         audio_array,
         language=language,
         initial_prompt=initial_prompt,
-        beam_size=5,
+        beam_size=resolve_runtime_options().beam_size,
+        vad_filter=resolve_runtime_options().vad_filter,
     )
     segment_results = []
     text_parts = []

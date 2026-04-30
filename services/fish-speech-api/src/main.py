@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel
-from .tts import load_model, is_model_loaded, synthesize
+from .tts import load_model, is_model_loaded, resolve_runtime_options, synthesize
 
 FISH_SPEECH_API_KEY = os.environ.get("FISH_SPEECH_API_KEY", "")
 
@@ -81,7 +81,12 @@ async def health():
             vram_mb = torch.cuda.memory_allocated() // (1024 * 1024)
     except Exception:
         pass
-    return {"status": "ok", "model_loaded": is_model_loaded(), "vram_mb": vram_mb}
+    return {
+        "status": "ok",
+        "model_loaded": is_model_loaded(),
+        "vram_mb": vram_mb,
+        "runtime": resolve_runtime_options().__dict__,
+    }
 
 
 @app.post("/v1/audio/speech")

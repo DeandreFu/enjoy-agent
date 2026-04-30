@@ -3,7 +3,12 @@ import io
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
-from .transcribe import load_model, is_model_loaded, transcribe_audio
+from .transcribe import (
+    load_model,
+    is_model_loaded,
+    resolve_runtime_options,
+    transcribe_audio,
+)
 
 WHISPER_API_KEY = os.environ.get("WHISPER_API_KEY", "")
 
@@ -45,6 +50,7 @@ async def health():
         "status": "ok",
         "model_loaded": is_model_loaded(),
         "vram_mb": vram_mb,
+        "runtime": resolve_runtime_options().__dict__,
     }
 
 

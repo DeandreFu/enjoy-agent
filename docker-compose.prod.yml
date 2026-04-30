@@ -52,6 +52,7 @@ services:
     build:
       context: services/whisper-api
       dockerfile: Dockerfile.gpu
+    gpus: all
     env_file: .env
     volumes:
       - /home/cogito/Desktop/Workshop/ai_data/enjoy-agent/models/whisper:/models/whisper
@@ -59,6 +60,13 @@ services:
       MODEL_PATH: /models/whisper
       MOCK_GPU: "false"
       CUDA_VISIBLE_DEVICES: "0"
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-float16}
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-5}
+      WHISPER_VAD_FILTER: ${WHISPER_VAD_FILTER:-false}
+      WHISPER_CPU_THREADS: ${WHISPER_CPU_THREADS:-4}
+      WHISPER_NUM_WORKERS: ${WHISPER_NUM_WORKERS:-1}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
     ports: ["8001:8001"]
     deploy:
       resources:
@@ -75,6 +83,7 @@ services:
     build:
       context: services/fish-speech-api
       dockerfile: Dockerfile.gpu
+    gpus: all
     env_file: .env
     volumes:
       - /home/cogito/Desktop/Workshop/ai_data/enjoy-agent/models/fish-speech:/models/fish-speech
@@ -82,6 +91,16 @@ services:
       MODEL_PATH: /models/fish-speech
       MOCK_GPU: "false"
       CUDA_VISIBLE_DEVICES: "0"
+      FISH_SPEECH_MAX_NEW_TOKENS: ${FISH_SPEECH_MAX_NEW_TOKENS:-128}
+      FISH_SPEECH_CHUNK_LENGTH: ${FISH_SPEECH_CHUNK_LENGTH:-120}
+      FISH_SPEECH_TOP_P: ${FISH_SPEECH_TOP_P:-0.7}
+      FISH_SPEECH_REPETITION_PENALTY: ${FISH_SPEECH_REPETITION_PENALTY:-1.2}
+      FISH_SPEECH_TEMPERATURE: ${FISH_SPEECH_TEMPERATURE:-0.45}
+      FISH_SPEECH_SEED: ${FISH_SPEECH_SEED:-42}
+      FISH_SPEECH_COMPILE: ${FISH_SPEECH_COMPILE:-false}
+      FISH_SPEECH_REFERENCE_TEXT: ${FISH_SPEECH_REFERENCE_TEXT:-你好，这是我的声音。}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
     ports: ["8002:8002"]
     deploy:
       resources:

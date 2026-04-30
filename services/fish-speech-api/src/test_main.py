@@ -1,6 +1,9 @@
 import io
 import os
+import sys
+import types
 import wave
+from dataclasses import dataclass
 
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -123,12 +126,12 @@ def test_mock_synthesize_returns_valid_wav():
     assert is_valid_wav(audio)
 
 
-def test_resolve_max_new_tokens_defaults_to_conversation_bound(monkeypatch):
+def test_resolve_max_new_tokens_defaults_to_interactive_bound(monkeypatch):
     from src.tts import resolve_max_new_tokens
 
     monkeypatch.delenv("FISH_SPEECH_MAX_NEW_TOKENS", raising=False)
 
-    assert resolve_max_new_tokens() == 256
+    assert resolve_max_new_tokens() == 128
 
 
 def test_resolve_max_new_tokens_clamps_invalid_values(monkeypatch):
@@ -141,4 +144,101 @@ def test_resolve_max_new_tokens_clamps_invalid_values(monkeypatch):
     assert resolve_max_new_tokens() == 16
 
     monkeypatch.setenv("FISH_SPEECH_MAX_NEW_TOKENS", "not-a-number")
-    assert resolve_max_new_tokens() == 256
+    assert resolve_max_new_tokens() == 128
+
+
+def test_fish_runtime_options_default_to_stable_3060_profile(monkeypatch):
+    from src.tts import resolve_runtime_options
+
+    monkeypatch.delenv("FISH_SPEECH_MAX_NEW_TOKENS", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_CHUNK_LENGTH", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_TOP_P", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_REPETITION_PENALTY", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_TEMPERATURE", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_SEED", raising=False)
+    monkeypatch.delenv("FISH_SPEECH_COMPILE", raising=False)
+
+    options = resolve_runtime_options()
+
+    assert options.max_new_tokens == 128
+    assert options.chunk_length == 120
+    assert options.top_p == 0.7
+    assert options.repetition_penalty == 1.2
+    assert options.temperature == 0.45
+    assert options.seed == 42
+    assert options.compile is False
+
+
+def test_fish_runtime_options_clamp_invalid_values(monkeypatch):
+    from src.tts import resolve_runtime_options
+
+    monkeypatch.setenv("FISH_SPEECH_MAX_NEW_TOKENS", "2048")
+    monkeypatch.setenv("FISH_SPEECH_CHUNK_LENGTH", "5")
+    monkeypatch.setenv("FISH_SPEECH_TOP_P", "1.5")
+    monkeypatch.setenv("FISH_SPEECH_REPETITION_PENALTY", "0.1")
+    monkeypatch.setenv("FISH_SPEECH_TEMPERATURE", "2")
+    monkeypatch.setenv("FISH_SPEECH_SEED", "-7")
+    monkeypatch.setenv("FISH_SPEECH_COMPILE", "true")
+
+    options = resolve_runtime_options()
+
+    assert options.max_new_tokens == 1024
+    assert options.chunk_length == 100
+    assert options.top_p == 1.0
+    assert options.repetition_penalty == 0.9
+    assert options.temperature == 1.0
+    assert options.seed == 7
+    assert options.compile is True
+
+    monkeypatch.setenv("FISH_SPEECH_TOP_P", "bad")
+    monkeypatch.setenv("FISH_SPEECH_SEED", "bad")
+    assert resolve_runtime_options().top_p == 0.7
+    assert resolve_runtime_options().seed == 42
+
+
+def test_resolve_voice_references_loads_named_voice(tmp_path, monkeypatch):
+    import src.tts as tts
+
+    @dataclass
+    class FakeServeReferenceAudio:
+        audio: bytes
+        text: str
+
+    fake_schema = types.ModuleType("tools.schema")
+    fake_schema.ServeReferenceAudio = FakeServeReferenceAudio
+    fake_tools = types.ModuleType("tools")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.schema", fake_schema)
+
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    (voices_dir / "alice.wav").write_bytes(b"RIFF....WAVE")
+    (voices_dir / "alice.txt").write_text("你好，这是稳定参考音色。", encoding="utf8")
+    monkeypatch.setattr(tts, "MODEL_PATH", str(tmp_path))
+
+    references = tts.resolve_voice_references("alice")
+
+    assert len(references) == 1
+    assert references[0].audio == b"RIFF....WAVE"
+    assert references[0].text == "你好，这是稳定参考音色。"
+
+
+def test_resolve_voice_references_ignores_missing_default_voice(tmp_path, monkeypatch):
+    import src.tts as tts
+
+    monkeypatch.setattr(tts, "MODEL_PATH", str(tmp_path))
+
+    assert tts.resolve_voice_references("default") == []
+    assert tts.resolve_voice_references("missing") == []
+
+
+def test_resolve_voice_references_rejects_path_traversal(tmp_path, monkeypatch):
+    import src.tts as tts
+
+    monkeypatch.setattr(tts, "MODEL_PATH", str(tmp_path))
+
+    with pytest.raises(ValueError, match="Invalid voice id"):
+        tts.resolve_voice_references("../secret")
+
+    with pytest.raises(ValueError, match="Invalid voice id"):
+        tts.resolve_voice_references("nested/alice")

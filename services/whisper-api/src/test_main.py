@@ -142,6 +142,47 @@ def test_mock_transcription_returns_segment_diagnostics():
     ]
 
 
+def test_whisper_runtime_options_default_to_3060_realtime_profile(monkeypatch):
+    from src.transcribe import resolve_runtime_options
+
+    monkeypatch.delenv("WHISPER_COMPUTE_TYPE", raising=False)
+    monkeypatch.delenv("WHISPER_BEAM_SIZE", raising=False)
+    monkeypatch.delenv("WHISPER_VAD_FILTER", raising=False)
+    monkeypatch.delenv("WHISPER_CPU_THREADS", raising=False)
+    monkeypatch.delenv("WHISPER_NUM_WORKERS", raising=False)
+
+    options = resolve_runtime_options()
+
+    assert options.compute_type == "float16"
+    assert options.beam_size == 5
+    assert options.vad_filter is False
+    assert options.cpu_threads == 4
+    assert options.num_workers == 1
+
+
+def test_whisper_runtime_options_clamp_invalid_values(monkeypatch):
+    from src.transcribe import resolve_runtime_options
+
+    monkeypatch.setenv("WHISPER_COMPUTE_TYPE", "int8")
+    monkeypatch.setenv("WHISPER_BEAM_SIZE", "99")
+    monkeypatch.setenv("WHISPER_VAD_FILTER", "false")
+    monkeypatch.setenv("WHISPER_CPU_THREADS", "0")
+    monkeypatch.setenv("WHISPER_NUM_WORKERS", "8")
+
+    options = resolve_runtime_options()
+
+    assert options.compute_type == "int8"
+    assert options.beam_size == 10
+    assert options.vad_filter is False
+    assert options.cpu_threads == 1
+    assert options.num_workers == 4
+
+    monkeypatch.setenv("WHISPER_COMPUTE_TYPE", "bad")
+    monkeypatch.setenv("WHISPER_BEAM_SIZE", "bad")
+    assert resolve_runtime_options().compute_type == "float16"
+    assert resolve_runtime_options().beam_size == 5
+
+
 @pytest.mark.asyncio
 async def test_transcription_missing_file(transport):
     async with AsyncClient(transport=transport, base_url="http://test") as client:
