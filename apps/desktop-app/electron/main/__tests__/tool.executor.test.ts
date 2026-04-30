@@ -76,6 +76,38 @@ describe("executeTool", () => {
     vi.useRealTimers();
   });
 
+  it("lists the user's Desktop folder through the Desktop alias", async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "voiceagent-home-"));
+    const workspaceRoot = await fs.mkdtemp(
+      path.join(os.tmpdir(), "voiceagent-workspace-"),
+    );
+    const desktop = path.join(home, "Desktop");
+    await fs.mkdir(desktop);
+    await fs.writeFile(path.join(desktop, "note.txt"), "hello");
+    await fs.mkdir(path.join(desktop, "Project"));
+
+    const { executeTool } = await loadToolExecutor({
+      home,
+      workspaceRoot,
+      toolAuditDb: path.join(workspaceRoot, ".voiceagent", "audit.db"),
+    });
+
+    const result = await executeTool(
+      "list_files",
+      { directory: "Desktop" },
+      null,
+    );
+
+    expect(result.fullResult).toMatchObject({
+      directory: "Desktop",
+      totalEntries: 2,
+      entries: [
+        { name: "note.txt", isDirectory: false },
+        { name: "Project", isDirectory: true },
+      ],
+    });
+  });
+
   it("returns a bounded envelope for allowed low-risk tools", async () => {
     const { workspaceRoot, toolAuditDb } = await createWorkspace();
     await fs.writeFile(path.join(workspaceRoot, "a.txt"), "a");

@@ -36,6 +36,12 @@ const ToastPayloadSchema = z.object({
 const POSITION_STORE_KEY = "island:position";
 const ORB_WIDTH = 360;
 const ORB_HEIGHT = 360;
+const TOAST_DEBOUNCE_MS = 1_500;
+
+export const TOAST_DEBOUNCE_CHANNELS = {
+  speakingFinished: "voice:speaking-finished",
+  toolStarted: "voice:tool-started",
+} as const;
 
 const positionStore = new Store<Record<string, { x: number; y: number }>>({
   name: "island-state",
@@ -85,11 +91,49 @@ type RegisterDeps = {
   getOrbWindow: () => BrowserWindow | null;
   /** Called when the user requests a hard-stop interrupt; main forwards to the renderer. */
   notifyRendererInterrupt?: () => void;
+  /** Lightweight in-window completion hint; avoids creating a toast window for routine turns. */
+  notifyCompletionHint?: () => void;
   /** Lazy console-window creator. Returns the resolved window or null on error. */
   openConsoleWindow: () => Promise<void>;
   /** Toast surface presenter; main spawns the toast window. */
   showToast: (payload: { title: string; detail?: string }) => Promise<void>;
 };
+
+export type ToastDebouncer = {
+  onSpeakingFinished: () => void;
+  onToolStarted: () => void;
+  dispose: () => void;
+};
+
+export function createToastDebouncer(input: {
+  showToast: (payload: { title: string; detail?: string }) => Promise<void>;
+  showLightHint?: () => void;
+  delayMs?: number;
+}): ToastDebouncer {
+  let pendingTimer: NodeJS.Timeout | null = null;
+
+  const clearPending = (): void => {
+    if (!pendingTimer) return;
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+  };
+
+  return {
+    onSpeakingFinished: () => {
+      clearPending();
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null;
+        if (input.showLightHint) {
+          input.showLightHint();
+          return;
+        }
+        void input.showToast({ title: "任务完成", detail: "语音任务已结束。" });
+      }, input.delayMs ?? TOAST_DEBOUNCE_MS);
+    },
+    onToolStarted: clearPending,
+    dispose: clearPending,
+  };
+}
 
 /**
  * Registers all island-related IPC handlers exactly once.
@@ -97,6 +141,10 @@ type RegisterDeps = {
  */
 export function registerIslandIpc(deps: RegisterDeps): () => void {
   const handlers: Array<{ channel: string }> = [];
+  const toastDebouncer = createToastDebouncer({
+    showToast: deps.showToast,
+    showLightHint: deps.notifyCompletionHint,
+  });
 
   const handle = (
     channel: string,
@@ -154,8 +202,17 @@ export function registerIslandIpc(deps: RegisterDeps): () => void {
     await deps.showToast(parsed.data);
   });
 
+  handle(TOAST_DEBOUNCE_CHANNELS.speakingFinished, async () => {
+    toastDebouncer.onSpeakingFinished();
+  });
+
+  handle(TOAST_DEBOUNCE_CHANNELS.toolStarted, async () => {
+    toastDebouncer.onToolStarted();
+  });
+
   return (): void => {
     handlers.forEach(({ channel }) => ipcMain.removeHandler(channel));
+    toastDebouncer.dispose();
   };
 }
 
@@ -164,4 +221,5 @@ export const __test = {
   ToastPayloadSchema,
   ORB_WIDTH,
   ORB_HEIGHT,
+  TOAST_DEBOUNCE_MS,
 };

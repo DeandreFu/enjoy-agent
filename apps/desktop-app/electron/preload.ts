@@ -61,6 +61,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
     );
   },
 
+  onIslandInterruptRequest: (callback: () => void) => {
+    ipcRenderer.on("island:execute-interrupt", () => callback());
+  },
+
+  onIslandCompletionHint: (callback: () => void) => {
+    ipcRenderer.on("island:completion-hint", () => callback());
+  },
+
   // Notify main of LiveKit lifecycle changes
   notifyLiveKitConnected: (): void => {
     ipcRenderer.send("livekit:connected");
@@ -114,5 +122,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
     openConsole: (): Promise<void> => ipcRenderer.invoke("island:openConsole"),
     showToast: (payload: { title: string; detail?: string }): Promise<void> =>
       ipcRenderer.invoke("toast:show", payload),
+    notifySpeakingFinished: (): Promise<void> =>
+      ipcRenderer.invoke("voice:speaking-finished"),
+    notifyToolStarted: (): Promise<void> =>
+      ipcRenderer.invoke("voice:tool-started"),
   },
+});
+
+contextBridge.exposeInMainWorld("toastAPI", {
+  getPayload: (): Promise<{ title: string; detail?: string }> =>
+    ipcRenderer.invoke("toast:get-payload"),
+  dismiss: (payload: { openConsole: boolean }): Promise<void> =>
+    ipcRenderer.invoke("toast:dismiss", payload),
 });

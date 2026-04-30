@@ -41,7 +41,7 @@ Use these orb tokens from `apps/desktop-app/src/index.css`:
 | Error     | `--orb-error`  | Blocking error / hard stop    |
 | Task      | `--orb-task`   | Background tool execution     |
 
-Floating-island orb sizing is state-driven: idle `12px`, listening `20px`, thinking/error `16px`, speaking `16-32px` equivalent motion inside a `48px` click target. Do not turn the orb into a large brand badge or decorative assistant avatar.
+Floating-island orb sizing is state-driven but must remain discoverable on a desktop background: idle `18px`, listening/thinking/error/task `20px`, speaking `24px` with motion inside a `48px` click target. Do not turn the orb into a large brand badge or decorative assistant avatar.
 
 ### Typography
 

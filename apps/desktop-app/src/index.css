@@ -43,7 +43,8 @@
   --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
 
   /* Typography */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
 
   /* Radius tokens */
@@ -107,6 +108,9 @@ body {
 html.island,
 html.island body,
 html.island #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background: transparent !important;
 }
 
@@ -151,7 +155,8 @@ html.island #root {
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

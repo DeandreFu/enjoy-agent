@@ -26,6 +26,28 @@ const LIVEKIT_URL = (import.meta.env["VITE_LIVEKIT_URL"] as string) ?? "";
 
 type ConnectionStatus = "idle" | "connecting" | "connected" | "error";
 
+function playShortCue(frequency: number, durationMs: number): void {
+  const AudioContextConstructor = window.AudioContext;
+  if (!AudioContextConstructor) return;
+  try {
+    const audioContext = new AudioContextConstructor();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const startAt = audioContext.currentTime;
+    const stopAt = startAt + durationMs / 1000;
+
+    oscillator.frequency.setValueAtTime(frequency, startAt);
+    gain.gain.setValueAtTime(0.025, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.001, stopAt);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(startAt);
+    oscillator.stop(stopAt);
+  } catch {
+    // Audio cues are best-effort and must never break voice transport.
+  }
+}
+
 export type DesktopSessionContextType = {
   connectionStatus: ConnectionStatus;
   deviceId: string | null;
@@ -58,6 +80,17 @@ export function DesktopSessionProvider({
 
   useEffect(() => {
     void window.electronAPI.getDeviceId().then(setDeviceId);
+  }, []);
+
+  useEffect(() => {
+    window.electronAPI.onIslandInterruptRequest(() => {
+      const room = roomRef.current;
+      if (!room) return;
+      const payload = new TextEncoder().encode(
+        JSON.stringify({ type: "voice:user-interrupt" }),
+      );
+      void room.localParticipant.publishData(payload, { reliable: true });
+    });
   }, []);
 
   const setStatus = useCallback((status: ConnectionStatus): void => {
@@ -168,6 +201,7 @@ export function DesktopSessionProvider({
 
               const toolCall = BridgeToolCallSchema.safeParse(rawMessage);
               if (toolCall.success) {
+                void window.electronAPI.island.notifyToolStarted();
                 const targetRoom = room;
                 if (!targetRoom) return;
                 void window.electronAPI
@@ -205,6 +239,27 @@ export function DesktopSessionProvider({
 
               const voiceEvent = VoiceSessionEventSchema.safeParse(rawMessage);
               if (voiceEvent.success) {
+                if (
+                  voiceEvent.data.type === "voice:user-state" &&
+                  voiceEvent.data.oldState === "speaking" &&
+                  voiceEvent.data.newState !== "speaking"
+                ) {
+                  playShortCue(440, 80);
+                }
+                if (
+                  voiceEvent.data.type === "voice:agent-state" &&
+                  voiceEvent.data.newState === "speaking" &&
+                  voiceEvent.data.oldState !== "speaking"
+                ) {
+                  playShortCue(660, 45);
+                }
+                if (
+                  voiceEvent.data.type === "voice:agent-state" &&
+                  voiceEvent.data.oldState === "speaking" &&
+                  voiceEvent.data.newState !== "speaking"
+                ) {
+                  void window.electronAPI.island.notifySpeakingFinished();
+                }
                 setVoiceEvents((events) =>
                   [
                     ...events.filter(

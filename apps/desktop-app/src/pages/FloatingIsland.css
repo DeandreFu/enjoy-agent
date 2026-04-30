@@ -1,6 +1,7 @@
 .floating-island-root {
   position: relative;
   display: flex;
+  box-sizing: border-box;
   width: 100vw;
   height: 100vh;
   align-items: flex-end;
@@ -8,7 +9,12 @@
   padding: 20px;
   background: transparent;
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
 }
 
 .app-region-drag {
@@ -30,11 +36,43 @@
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.floating-island-orb-button:hover {
+  background: rgba(0, 0, 0, 0.04);
+  transform: translateY(-1px);
 }
 
 .floating-island-orb-button:focus-visible {
   outline: 1px solid var(--orb-listen);
   outline-offset: 3px;
+}
+
+.completion-hint {
+  position: absolute;
+  right: 20px;
+  bottom: 76px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.72);
+  color: var(--text-secondary);
+  font-size: 11px;
+  pointer-events: none;
+  animation: completion-hint-in 160ms var(--ease-decelerate) both;
+}
+
+.completion-hint-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orb-speak);
 }
 
 .floating-island-panel {
@@ -45,7 +83,10 @@
   border-radius: 16px;
   background: var(--surface-panel);
   backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.38);
+  box-shadow:
+    0 16px 28px rgba(0, 0, 0, 0.24),
+    0 3px 10px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   cursor: grab;
   animation: panel-open 300ms var(--ease-spring) both;
 }
@@ -283,10 +324,17 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   font-size: 12px;
   padding: 5px 14px;
-  transition: opacity 100ms ease, background-color 100ms ease;
+  transition:
+    opacity 100ms ease,
+    background-color 100ms ease;
 }
 
 .panel-btn:active {
@@ -335,6 +383,17 @@
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes completion-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

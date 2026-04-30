@@ -109,6 +109,24 @@ function latestEventOfType<EventType extends VoiceSessionEvent["type"]>(
     : null;
 }
 
+function latestVoiceEvent(
+  events: VoiceSessionEvent[],
+): VoiceSessionEvent | null {
+  return (
+    [...events].sort((left, right) => right.createdAt - left.createdAt)[0] ??
+    null
+  );
+}
+
+function latestActiveError(
+  events: VoiceSessionEvent[],
+): Extract<VoiceSessionEvent, { type: "voice:error" }> | null {
+  const latestError = latestEventOfType(events, "voice:error");
+  const latest = latestVoiceEvent(events);
+  if (!latestError || !latest || latest.id !== latestError.id) return null;
+  return latestError;
+}
+
 function formatConfidence(confidence: number | null): string {
   return confidence === null
     ? "Confidence unavailable"
@@ -221,11 +239,12 @@ export function createVoiceSurfacePresentation({
 }: VoiceSurfacePresentationInput): VoiceSurfacePresentation {
   const activeConfirmation = confirmationRequests[0] ?? null;
   const latestToolEntry = toolEntries[0] ?? null;
-  const latestError = latestEventOfType(voiceEvents, "voice:error");
+  const latestError = latestActiveError(voiceEvents);
   const recovery = latestEventOfType(voiceEvents, "voice:recoverable-failure");
   const interruption = latestEventOfType(voiceEvents, "voice:interruption");
   const clarification = latestEventOfType(voiceEvents, "voice:clarification");
   const agentState = latestEventOfType(voiceEvents, "voice:agent-state");
+  const userState = latestEventOfType(voiceEvents, "voice:user-state");
   const transcriptReview = getLatestTranscriptReview(voiceEvents);
 
   let surfaceState: VoiceSurfaceState = "offline";
@@ -273,10 +292,22 @@ export function createVoiceSurfacePresentation({
     stateLabel = "Tool activity";
     stateDescription = latestToolEntry.summary;
   } else if (connectionStatus === "connected") {
+    const userStateIsNewer =
+      userState && (!agentState || userState.createdAt > agentState.createdAt);
     const nextState = agentState?.newState ?? "idle";
-    surfaceState = nextState === "initializing" ? "thinking" : nextState;
-    orbState = mapAgentStateToOrbState(nextState);
-    stateLabel = AGENT_STATE_LABELS[nextState];
+    if (userStateIsNewer && userState.newState === "speaking") {
+      surfaceState = "listening";
+      orbState = "listening";
+      stateLabel = "Listening";
+    } else if (userStateIsNewer && userState.oldState === "speaking") {
+      surfaceState = "thinking";
+      orbState = "thinking";
+      stateLabel = "Thinking";
+    } else {
+      surfaceState = nextState === "initializing" ? "thinking" : nextState;
+      orbState = mapAgentStateToOrbState(nextState);
+      stateLabel = AGENT_STATE_LABELS[nextState];
+    }
     stateDescription = "Voice session is ready for natural speech.";
   }
 

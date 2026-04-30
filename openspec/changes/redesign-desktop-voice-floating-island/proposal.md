@@ -25,14 +25,14 @@ The just-shipped desktop voice surface (`redesign-desktop-voice-surface`) reprod
 ### Modified Capabilities
 
 - `voice-session-ui`: switches from dense work surface to a single-purpose floating island; live transcript shows latest 3 lines only, history relocates to opt-in console.
-- `voice-orb-component`: becomes the entire window's visual content at 12–32px with state-color palette, idle-opacity fade, and CSS-only state-machine-driven transitions.
+- `voice-orb-component`: becomes the entire window's visual content at discoverable desktop dot sizes within a 48px click target, with state-color palette, idle-opacity fade, and CSS-only state-machine-driven transitions.
 - `desktop-voice-session`: window now frameless/transparent/always-on-top; tool confirmation surfaces inline in the panel; interrupt becomes a first-class IPC action; conversation persistence migrates to console window.
 
 ## Impact
 
 - `apps/desktop-app/electron/main/`: window creation (frameless, transparent, alwaysOnTop, no taskbar), position persistence via `storeSet`, optional second `BrowserWindow` for console + transient window for toast, new IPC channels (`island:expand`, `island:collapse`, `island:interrupt`, `console:open`, `toast:show`).
 - `apps/desktop-app/src/pages/VoiceSession.tsx`: rewritten as `FloatingIsland.tsx` — dot + collapsible panel, no Cards, no Sheet, no Dialog.
-- `apps/desktop-app/src/components/VoiceOrb.tsx`: re-purposed to render at 12–32px with new color tokens and opacity state.
+- `apps/desktop-app/src/components/VoiceOrb.tsx`: re-purposed to render as a 18–24px state dot with new color tokens and opacity state.
 - `apps/desktop-app/src/lib/voice-surface.ts`: state mapping is reused intact; presentation actions extended with `interrupt` and `expand/collapse` intents.
 - New `apps/desktop-app/src/pages/Console.tsx` (opt-in) hosting the existing conversation timeline, transcript review, recovery, activity log, and tool history.
 - New `apps/desktop-app/src/pages/Toast.tsx` for the transient completion notification.

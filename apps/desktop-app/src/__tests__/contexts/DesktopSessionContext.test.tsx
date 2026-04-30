@@ -278,4 +278,152 @@ describe("DesktopSessionProvider", () => {
       ],
     });
   });
+
+  it("publishes a voice interrupt when main requests island interrupt", async () => {
+    const { getSession } = renderSessionProbe();
+
+    await waitFor(() => expect(getSession().deviceId).toBe("test-device-id"));
+
+    await act(async () => {
+      await getSession().connect("auth-token");
+    });
+
+    const interruptCallback = mockElectronAPI.onIslandInterruptRequest.mock
+      .calls[0]?.[0] as (() => void) | undefined;
+    expect(interruptCallback).toBeDefined();
+
+    act(() => {
+      interruptCallback?.();
+    });
+
+    const publishedData =
+      liveKitMock.instances[0]?.localParticipant.publishData.mock.calls.at(
+        -1,
+      )?.[0] as Uint8Array | undefined;
+    expect(publishedData).toBeDefined();
+    expect(JSON.parse(new TextDecoder().decode(publishedData))).toEqual({
+      type: "voice:user-interrupt",
+    });
+  });
+
+  it("notifies main when a tool starts so completion toasts are debounced", async () => {
+    const { getSession } = renderSessionProbe();
+
+    await waitFor(() => expect(getSession().deviceId).toBe("test-device-id"));
+
+    await act(async () => {
+      await getSession().connect("auth-token");
+    });
+
+    act(() => {
+      liveKitMock.instances[0]?.emit(
+        "data-received",
+        new TextEncoder().encode(
+          JSON.stringify({
+            type: "bridge:tool-call",
+            callId: "call-list-desktop",
+            toolName: "list_files",
+            params: { directory: "Desktop" },
+          }),
+        ),
+      );
+    });
+
+    await waitFor(() => {
+      expect(mockElectronAPI.island.notifyToolStarted).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("notifies main when speaking finishes so the completion toast can debounce", async () => {
+    const { getSession } = renderSessionProbe();
+
+    await waitFor(() => expect(getSession().deviceId).toBe("test-device-id"));
+
+    await act(async () => {
+      await getSession().connect("auth-token");
+    });
+
+    act(() => {
+      liveKitMock.instances[0]?.emit(
+        "data-received",
+        new TextEncoder().encode(
+          JSON.stringify({
+            type: "voice:agent-state",
+            id: "agent-state-speaking-finished",
+            oldState: "speaking",
+            newState: "idle",
+            createdAt: 1777519000000,
+          }),
+        ),
+      );
+    });
+
+    await waitFor(() => {
+      expect(
+        mockElectronAPI.island.notifySpeakingFinished,
+      ).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("plays latency perception cues for user turn completion and assistant speech start", async () => {
+    const AudioContextMock = vi.fn(() => ({
+      currentTime: 0,
+      destination: {},
+      createOscillator: vi.fn(() => ({
+        frequency: { setValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      })),
+      createGain: vi.fn(() => ({
+        gain: {
+          setValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+      })),
+    }));
+    Object.defineProperty(window, "AudioContext", {
+      value: AudioContextMock,
+      configurable: true,
+    });
+    const { getSession } = renderSessionProbe();
+
+    await waitFor(() => expect(getSession().deviceId).toBe("test-device-id"));
+
+    await act(async () => {
+      await getSession().connect("auth-token");
+    });
+
+    act(() => {
+      liveKitMock.instances[0]?.emit(
+        "data-received",
+        new TextEncoder().encode(
+          JSON.stringify({
+            type: "voice:user-state",
+            id: "user-turn-complete",
+            oldState: "speaking",
+            newState: "listening",
+            createdAt: 1777519000000,
+          }),
+        ),
+      );
+      liveKitMock.instances[0]?.emit(
+        "data-received",
+        new TextEncoder().encode(
+          JSON.stringify({
+            type: "voice:agent-state",
+            id: "assistant-started-speaking",
+            oldState: "thinking",
+            newState: "speaking",
+            createdAt: 1777519000200,
+          }),
+        ),
+      );
+    });
+
+    await waitFor(() => {
+      expect(AudioContextMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

@@ -18,11 +18,6 @@ const ListFilesResultSchema = z.object({
 
 type ListFilesResult = z.infer<typeof ListFilesResultSchema>;
 
-type SpeechShapedListFilesResult = {
-  speech: string;
-  fullResult: unknown;
-};
-
 function formatCountForSpeech(count: number): string {
   const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
   if (count >= 0 && count < 10) return digits[count] ?? String(count);
@@ -36,57 +31,26 @@ function formatCountForSpeech(count: number): string {
   return String(count);
 }
 
-function speechNameForEntry(entry: {
-  name: string;
-  isDirectory: boolean;
-}): string | null {
-  const withoutExtension = entry.isDirectory
-    ? entry.name
-    : entry.name.replace(/\.[^.]+$/, "");
-  const normalized = withoutExtension.replace(/[\-_]+/g, " ").trim();
-  if (!normalized || normalized.length > 24 || /\d/.test(normalized)) {
-    return null;
-  }
-  return normalized;
-}
-
 function formatListFilesResultForSpeech(result: ListFilesResult): string {
   const parsed = result;
   const location = parsed.directory === "Desktop" ? "桌面" : "这个目录";
-  const names = parsed.entries
-    .map((entry) => speechNameForEntry(entry))
-    .filter((name): name is string => name !== null)
-    .slice(0, 3);
-
-  if (names.length === 0) {
-    return `${location}共有${formatCountForSpeech(parsed.totalEntries)}个项目。`;
-  }
-
-  return `${location}共有${formatCountForSpeech(parsed.totalEntries)}个项目，包括 ${names.join("、")}。`;
+  return `${location}共有${formatCountForSpeech(parsed.totalEntries)}个项目。我已查到列表；如果要听具体名称，我可以分批读。`;
 }
 
-function shapeListFilesResultForSpeech(
-  result: unknown,
-): SpeechShapedListFilesResult {
+function shapeListFilesResultForSpeech(result: unknown): string {
   const envelope = ToolResultEnvelopeSchema.safeParse(result);
   const parsed = ListFilesResultSchema.safeParse(
     envelope.success ? envelope.data.fullResult : result,
   );
   if (!parsed.success) {
     if (envelope.success) {
-      return {
-        speech: envelope.data.speech,
-        fullResult: envelope.data.fullResult,
-      };
+      return envelope.data.speech;
     }
 
     throw parsed.error;
   }
 
-  return {
-    speech: formatListFilesResultForSpeech(parsed.data),
-    fullResult: parsed.data,
-  };
+  return formatListFilesResultForSpeech(parsed.data);
 }
 
 function preferSpeechShapedToolResult(result: unknown): unknown {

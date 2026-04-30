@@ -3,6 +3,7 @@ import type { JobContext } from "@livekit/agents";
 import type * as silero from "@livekit/agents-plugin-silero";
 import { ROOM_PREFIX } from "@voiceagent/shared-types";
 import { createSessionConfig } from "./session.js";
+import { z } from "zod";
 import { BridgeProcessor } from "./bridge.js";
 import { createDesktopTools } from "./tools/desktop.js";
 import { attachVoiceEventForwarding } from "./voice-events.js";
@@ -20,6 +21,14 @@ type CompletedUserTurnMessage = {
   readonly transcriptConfidence?: number | undefined;
 };
 
+type InterruptibleAgentSession = Pick<voice.AgentSession, "interrupt">;
+type DisposableBridgeProcessor = Pick<BridgeProcessor, "dispose">;
+
+const AgentControlMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("bridge:hangup") }),
+  z.object({ type: z.literal("voice:user-interrupt") }),
+]);
+
 export function canUseDesktopTools(roomName: string): boolean {
   return (
     roomName.startsWith(`${ROOM_PREFIX.BRIDGE}:`) ||
@@ -34,7 +43,7 @@ export function createAgentInstructions(input: {
   const baseInstructions = input.isBridgeSession
     ? "You are a helpful AI voice assistant with access to the user's desktop workspace. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Use desktop tools when needed, then summarize the result briefly."
     : input.isDesktopToolSession
-      ? "You are a helpful AI voice assistant with access to the user's desktop workspace through tools. Reply in concise spoken Chinese by default. When the user asks about files, folders, projects, or workspace contents, call the desktop tools first; do not claim you cannot access the desktop. If the user asks for desktop files, call desktop_list_files with directory 'Desktop'. For file-list results, speak the total count and at most five representative names; do not read the full list aloud."
+      ? "You are a helpful AI voice assistant with access to the user's desktop workspace through tools. Reply in concise spoken Chinese by default. When the user asks about files, folders, projects, or workspace contents, call the desktop tools first; do not claim you cannot access the desktop. If the user asks for desktop files, call desktop_list_files with directory 'Desktop'. For file-list results, repeat the tool's speech-ready sentence in simplified Chinese; do not read raw file names, extensions, quotes, or a numbered list aloud unless the user explicitly asks."
       : "You are a helpful AI voice assistant. Reply in concise spoken Chinese by default. For greetings or simple questions, answer in one short sentence. Avoid long lists unless the user asks.";
 
   return [
@@ -62,6 +71,39 @@ export function handleCompletedUserTurnPolicy(
 
   speaker.say(prompt, { allowInterruptions: true, addToChatCtx: false });
   throw new voice.StopResponse();
+}
+
+export function handleAgentControlData(input: {
+  data: Uint8Array;
+  session: InterruptibleAgentSession;
+  bridgeProcessor: DisposableBridgeProcessor | null;
+  disconnectRoom: () => void | Promise<void>;
+}): boolean {
+  try {
+    const text = new TextDecoder().decode(input.data);
+    const parsed: unknown = JSON.parse(text);
+    const message = AgentControlMessageSchema.safeParse(parsed);
+    if (!message.success) return false;
+
+    if (message.data.type === "voice:user-interrupt") {
+      try {
+        void input.session
+          .interrupt({ force: true })
+          .await.catch(() => undefined);
+      } catch {
+        // Interrupt is best-effort; a session with no active speech may reject.
+      }
+      return true;
+    }
+
+    if (input.bridgeProcessor) {
+      input.bridgeProcessor.dispose();
+    }
+    void input.disconnectRoom();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 class VoiceFoundationAgent extends voice.Agent {
@@ -136,19 +178,12 @@ export async function runAgentSession(ctx: JobContext): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await session.start({ agent, room: ctx.room as any });
 
-  // Handle bridge hangup
-  if (bridgeProcessor) {
-    ctx.room.on("dataReceived", (data: Uint8Array) => {
-      const text = new TextDecoder().decode(data);
-      try {
-        const msg = JSON.parse(text) as { type?: string };
-        if (msg.type === "bridge:hangup") {
-          bridgeProcessor?.dispose();
-          void ctx.room.disconnect();
-        }
-      } catch {
-        // ignore
-      }
+  ctx.room.on("dataReceived", (data: Uint8Array) => {
+    handleAgentControlData({
+      data,
+      session,
+      bridgeProcessor,
+      disconnectRoom: () => ctx.room.disconnect(),
     });
-  }
+  });
 }

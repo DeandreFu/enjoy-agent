@@ -308,7 +308,7 @@ function logExecution(entry: ToolAuditEntry): void {
         : err instanceof Error
           ? err.message
           : String(err);
-    log.warn("Tool audit logging disabled", message);
+    log.info("Tool audit logging using in-memory fallback", message);
   }
 }
 
@@ -396,6 +396,23 @@ export function resolveSafePath(relativePath: string): string {
     throw new Error("Path traversal detected");
   }
   return resolved;
+}
+
+function isDesktopAlias(relativePath: string): boolean {
+  const normalized = relativePath.replace(/\\/g, path.sep);
+  return (
+    normalized === "Desktop" ||
+    normalized === `Desktop${path.sep}` ||
+    normalized === "~/Desktop" ||
+    normalized === `~${path.sep}Desktop`
+  );
+}
+
+function resolveListFilesPath(relativePath: string): string {
+  if (isDesktopAlias(relativePath)) {
+    return path.join(process.env["HOME"] ?? WORKSPACE_ROOT, "Desktop");
+  }
+  return resolveSafePath(relativePath);
 }
 
 export function getPendingToolConfirmations(): ToolConfirmationRequest[] {
@@ -513,7 +530,7 @@ async function runTool(
       const parsedParams = ListFilesParamsSchema.parse(params);
       const dir = parsedParams.directory ?? ".";
       const maxEntries = parsedParams.maxEntries ?? DEFAULT_LIST_FILES_LIMIT;
-      const safe = resolveSafePath(dir);
+      const safe = resolveListFilesPath(dir);
       const entries = await fs.readdir(safe, { withFileTypes: true });
       const sortedEntries = entries
         .map((entry) => ({

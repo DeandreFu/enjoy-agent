@@ -27,7 +27,7 @@ describe("createDesktopTools", () => {
     });
   });
 
-  it("returns a short speech-ready summary while preserving full file details", async () => {
+  it("returns only a speech-ready summary without raw filenames", async () => {
     const callTool = vi.fn().mockResolvedValue({
       speech: "Listed 14 entries in Desktop.",
       fullResult: {
@@ -57,20 +57,9 @@ describe("createDesktopTools", () => {
 
     const result = await listFilesTool.execute({ directory: "Desktop" }, {});
 
-    expect(result).toMatchObject({
-      speech: "桌面共有十四个项目，包括 apikey、Archive、Docker。",
-      fullResult: {
-        directory: "Desktop",
-        totalEntries: 14,
-        entries: [
-          { name: "20230802-194701.jpg", isDirectory: false },
-          { name: "apikey.md", isDirectory: false },
-          { name: "Archive.zip", isDirectory: false },
-          { name: "Docker", isDirectory: true },
-          { name: "llamafile.jpg", isDirectory: false },
-        ],
-      },
-    });
+    expect(result).toBe(
+      "桌面共有十四个项目。我已查到列表；如果要听具体名称，我可以分批读。",
+    );
   });
 
   it("falls back to envelope speech when list-files full result is truncated", async () => {
@@ -95,14 +84,7 @@ describe("createDesktopTools", () => {
 
     await expect(
       listFilesTool.execute({ directory: "Desktop" }, {}),
-    ).resolves.toEqual({
-      speech: "Listed 14 entries in Desktop.",
-      fullResult: {
-        preview: '{"directory":"Desktop","totalEntries":14',
-        truncated: true,
-        originalLength: 5000,
-      },
-    });
+    ).resolves.toBe("Listed 14 entries in Desktop.");
   });
 
   it("preserves desktop speech envelopes for read tools", async () => {

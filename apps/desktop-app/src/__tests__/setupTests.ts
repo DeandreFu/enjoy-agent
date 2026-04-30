@@ -6,6 +6,8 @@ const mockElectronAPI = {
   onBridgeIncoming: vi.fn(),
   onVoiceStatus: vi.fn(),
   onLiveKitConnect: vi.fn(),
+  onIslandInterruptRequest: vi.fn(),
+  onIslandCompletionHint: vi.fn(),
   notifyLiveKitConnected: vi.fn().mockResolvedValue(undefined),
   notifyLiveKitDisconnected: vi.fn().mockResolvedValue(undefined),
   sendBridgeCallRequest: vi.fn().mockResolvedValue(undefined),
@@ -28,6 +30,8 @@ const mockElectronAPI = {
     setPosition: vi.fn().mockResolvedValue(undefined),
     openConsole: vi.fn().mockResolvedValue(undefined),
     showToast: vi.fn().mockResolvedValue(undefined),
+    notifySpeakingFinished: vi.fn().mockResolvedValue(undefined),
+    notifyToolStarted: vi.fn().mockResolvedValue(undefined),
   },
 };
 

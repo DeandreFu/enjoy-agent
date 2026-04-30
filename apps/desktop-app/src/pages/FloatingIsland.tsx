@@ -37,22 +37,43 @@ const ConversationMessageSchema = z.object({
 const ConversationMessagesSchema = z.array(ConversationMessageSchema);
 type ConversationMessage = z.infer<typeof ConversationMessageSchema>;
 
-function takeLastTranscriptLines(
-  events: VoiceSessionEvent[],
-  limit: number,
-): Array<{ id: string; text: string; isFinal: boolean }> {
-  const lines: Array<{ id: string; text: string; isFinal: boolean }> = [];
-  for (let i = events.length - 1; i >= 0 && lines.length < limit; i -= 1) {
-    const event = events[i];
-    if (event && event.type === "voice:transcript") {
-      lines.unshift({
-        id: event.id,
-        text: event.transcript,
-        isFinal: event.isFinal,
-      });
-    }
+type CompactTurn = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  isFinal: boolean;
+};
+
+function takeLastCompactTurns(input: {
+  voiceEvents: VoiceSessionEvent[];
+  messages: ConversationMessage[];
+  limit: number;
+}): CompactTurn[] {
+  const turns: CompactTurn[] = input.messages.map((message) => ({
+    id: message.id,
+    role: message.role,
+    text: message.content,
+    isFinal: true,
+  }));
+
+  const latestPartial = [...input.voiceEvents]
+    .reverse()
+    .find(
+      (
+        event,
+      ): event is Extract<VoiceSessionEvent, { type: "voice:transcript" }> =>
+        event.type === "voice:transcript" && !event.isFinal,
+    );
+  if (latestPartial) {
+    turns.push({
+      id: latestPartial.id,
+      role: "user",
+      text: latestPartial.transcript,
+      isFinal: false,
+    });
   }
-  return lines;
+
+  return turns.slice(-input.limit);
 }
 
 function deriveTaskLabel(presentation: VoiceSurfacePresentation): string {
@@ -68,7 +89,8 @@ function deriveTaskLabel(presentation: VoiceSurfacePresentation): string {
 
 function formatToolPreview(request: ToolConfirmationRequest): string {
   const preview = request.paramsPreview.trim().replace(/\s+/g, " ");
-  const truncated = preview.length > 36 ? `${preview.slice(0, 33)}...` : preview;
+  const truncated =
+    preview.length > 36 ? `${preview.slice(0, 33)}...` : preview;
   return `${request.toolName}("${truncated}")`;
 }
 
@@ -106,10 +128,18 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
   const [lastIntent, setLastIntent] = useState<IslandIntent | null>(null);
   const [lastIntentAt, setLastIntentAt] = useState<number | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
+  const [completionHintVisible, setCompletionHintVisible] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.add("island");
     return () => document.documentElement.classList.remove("island");
+  }, []);
+
+  useEffect(() => {
+    window.electronAPI.onIslandCompletionHint(() => {
+      setCompletionHintVisible(true);
+      window.setTimeout(() => setCompletionHintVisible(false), 1_600);
+    });
   }, []);
 
   // ── Persisted conversation hydration & save (read-only here; full timeline lives in console)
@@ -281,9 +311,14 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
     await connect(token);
   }, [connect]);
 
-  const transcriptLines = useMemo(
-    () => takeLastTranscriptLines(voiceEvents, TRANSCRIPT_LINE_LIMIT),
-    [voiceEvents],
+  const compactTurns = useMemo(
+    () =>
+      takeLastCompactTurns({
+        voiceEvents,
+        messages: conversationMessages,
+        limit: TRANSCRIPT_LINE_LIMIT,
+      }),
+    [conversationMessages, voiceEvents],
   );
   const taskLabel = deriveTaskLabel(presentation);
   const activeConfirmation = presentation.activeConfirmation;
@@ -295,7 +330,8 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
   const isCollapsed = islandState.phase === "collapsed";
   const isSticky = islandState.phase === "expanded-sticky";
   const showInterrupt =
-    presentation.surfaceState === "speaking" || Boolean(activeConfirmation);
+    Boolean(activeConfirmation) ||
+    (connectionStatus === "connected" && !needsConnection);
 
   return (
     <div
@@ -304,6 +340,16 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
       data-phase={islandState.phase}
       data-island="true"
     >
+      {completionHintVisible ? (
+        <div
+          className="completion-hint"
+          data-testid="floating-island-completion-hint"
+          aria-live="polite"
+        >
+          <span className="completion-hint-dot" aria-hidden="true" />
+          完成
+        </div>
+      ) : null}
       {isCollapsed ? (
         <button
           type="button"
@@ -417,19 +463,19 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
               className="transcript app-region-no-drag"
               data-testid="floating-island-transcript"
             >
-              {transcriptLines.length === 0 ? (
-                <span className="panel-empty">
-                  Waiting for speech
-                </span>
+              {compactTurns.length === 0 ? (
+                <span className="panel-empty">Waiting for speech</span>
               ) : (
-                transcriptLines.map((line) => (
+                compactTurns.map((line) => (
                   <span
                     key={line.id}
                     data-testid="floating-island-turn"
                     className={
-                      line.isFinal
-                        ? "turn turn-user"
-                        : "turn turn-user turn-partial"
+                      line.role === "assistant"
+                        ? "turn turn-ai"
+                        : line.isFinal
+                          ? "turn turn-user"
+                          : "turn turn-user turn-partial"
                     }
                   >
                     {line.text}
@@ -450,14 +496,14 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
             {showInterrupt ? (
               <button
                 type="button"
-                aria-label="Interrupt"
+                aria-label="打断"
                 title="Stop the current response and any running tool"
                 data-testid="floating-island-interrupt"
                 data-app-region="no-drag"
                 className="panel-btn panel-btn-interrupt app-region-no-drag"
                 onClick={() => void handleInterrupt()}
               >
-                Interrupt
+                打断
               </button>
             ) : null}
             <button
@@ -466,7 +512,7 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
               onClick={() => void handleDisconnect()}
               disabled={connectionStatus !== "connected"}
             >
-              End
+              结束
             </button>
           </div>
         </section>

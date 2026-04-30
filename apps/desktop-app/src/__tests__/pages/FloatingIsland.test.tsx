@@ -161,6 +161,65 @@ describe("FloatingIsland", () => {
     expect(transcript.textContent).toContain("first line");
   });
 
+  it("renders both user transcripts and assistant replies in the compact message list", () => {
+    mockState.voiceEvents = [
+      {
+        type: "voice:transcript",
+        id: "user-msg-1",
+        transcript: "你能干什么？",
+        isFinal: true,
+        language: "zh",
+        createdAt: 1,
+      },
+      {
+        type: "voice:message",
+        id: "assistant-msg-1",
+        role: "assistant",
+        content: "我可以帮你查询桌面文件、整理内容和执行需要确认的操作。",
+        createdAt: 2,
+      },
+    ];
+    renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
+
+    const transcript = screen.getByTestId("floating-island-transcript");
+    expect(transcript.textContent).toContain("你能干什么？");
+    expect(transcript.textContent).toContain(
+      "我可以帮你查询桌面文件、整理内容和执行需要确认的操作。",
+    );
+    expect(screen.getByText("你能干什么？")).toHaveClass("turn-user");
+    expect(
+      screen.getByText(
+        "我可以帮你查询桌面文件、整理内容和执行需要确认的操作。",
+      ),
+    ).toHaveClass("turn-ai");
+  });
+
+  it("keeps the interrupt action visible while the connected panel is open", () => {
+    mockState.voiceEvents = [];
+    renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
+
+    expect(screen.getByTestId("floating-island-interrupt")).toHaveTextContent(
+      "打断",
+    );
+  });
+
+  it("shows a lightweight completion hint instead of requiring a separate toast window", async () => {
+    renderIsland();
+    const completionCallback = mockElectronAPI.onIslandCompletionHint.mock
+      .calls[0]?.[0] as (() => void) | undefined;
+    expect(completionCallback).toBeDefined();
+
+    act(() => {
+      completionCallback?.();
+    });
+
+    expect(
+      await screen.findByTestId("floating-island-completion-hint"),
+    ).toBeInTheDocument();
+  });
+
   it("renders inline tool confirmation (NOT a centered Dialog) and dispatches Confirm", async () => {
     mockState.voiceEvents = [];
     mockElectronAPI.getPendingToolConfirmations.mockResolvedValue([

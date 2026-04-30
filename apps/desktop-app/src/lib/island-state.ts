@@ -1,4 +1,7 @@
-import type { VoiceSurfacePresentation, VoiceSurfaceState } from "./voice-surface";
+import type {
+  VoiceSurfacePresentation,
+  VoiceSurfaceState,
+} from "./voice-surface";
 
 export type IslandPhase = "collapsed" | "expanded" | "expanded-sticky";
 

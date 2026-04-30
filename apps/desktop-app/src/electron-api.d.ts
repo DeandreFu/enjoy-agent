@@ -37,6 +37,8 @@ export interface ElectronAPI {
   onLiveKitConnect: (
     callback: (info: { deviceId: string; apiUrl: string }) => void,
   ) => void;
+  onIslandInterruptRequest: (callback: () => void) => void;
+  onIslandCompletionHint: (callback: () => void) => void;
 
   // Lifecycle notifications (renderer → main)
   notifyLiveKitConnected: () => void;
@@ -67,6 +69,8 @@ export interface ElectronAPI {
     setPosition: (position: { x: number; y: number }) => Promise<void>;
     openConsole: () => Promise<void>;
     showToast: (payload: { title: string; detail?: string }) => Promise<void>;
+    notifySpeakingFinished: () => Promise<void>;
+    notifyToolStarted: () => Promise<void>;
   };
 }
 
@@ -89,5 +93,9 @@ export type ListFilesResult = {
 declare global {
   interface Window {
     electronAPI: ElectronAPI;
+    toastAPI: {
+      getPayload: () => Promise<{ title: string; detail?: string }>;
+      dismiss: (payload: { openConsole: boolean }) => Promise<void>;
+    };
   }
 }

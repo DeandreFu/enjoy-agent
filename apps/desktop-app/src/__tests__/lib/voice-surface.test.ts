@@ -110,6 +110,73 @@ describe("voice surface presentation helpers", () => {
     expect(presentation.recovery?.message).toContain("遇到了问题");
   });
 
+  it("lets newer normal voice activity recover from a transient runtime error", () => {
+    const presentation = createVoiceSurfacePresentation({
+      connectionStatus: "connected",
+      voiceEvents: [
+        {
+          type: "voice:error",
+          id: "runtime-error-1",
+          message: "LLM stream closed early",
+          createdAt: 100,
+        },
+        {
+          type: "voice:agent-state",
+          id: "state-idle-after-error",
+          oldState: "speaking",
+          newState: "idle",
+          createdAt: 200,
+        },
+      ],
+      confirmationRequests: [],
+      toolEntries: [],
+    });
+
+    expect(presentation.surfaceState).toBe("idle");
+    expect(presentation.orbState).toBe("idle");
+    expect(presentation.stateLabel).toBe("Ready");
+  });
+
+  it("uses user speaking state as immediate listening feedback", () => {
+    const presentation = createVoiceSurfacePresentation({
+      connectionStatus: "connected",
+      voiceEvents: [
+        {
+          type: "voice:user-state",
+          id: "user-speaking-now",
+          oldState: "listening",
+          newState: "speaking",
+          createdAt: 100,
+        },
+      ],
+      confirmationRequests: [],
+      toolEntries: [],
+    });
+
+    expect(presentation.surfaceState).toBe("listening");
+    expect(presentation.orbState).toBe("listening");
+  });
+
+  it("uses user turn completion as immediate thinking feedback before agent state arrives", () => {
+    const presentation = createVoiceSurfacePresentation({
+      connectionStatus: "connected",
+      voiceEvents: [
+        {
+          type: "voice:user-state",
+          id: "user-finished-now",
+          oldState: "speaking",
+          newState: "listening",
+          createdAt: 100,
+        },
+      ],
+      confirmationRequests: [],
+      toolEntries: [],
+    });
+
+    expect(presentation.surfaceState).toBe("thinking");
+    expect(presentation.orbState).toBe("thinking");
+  });
+
   it("promotes pending desktop tool confirmation above passive activity", () => {
     const confirmation: ToolConfirmationRequest = {
       id: "confirm-1",
