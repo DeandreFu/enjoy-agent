@@ -1,12 +1,12 @@
 ## 1. Island state reducer (TDD foundation)
 
-- [x] 1.1 Write `apps/desktop-app/src/__tests__/lib/island-state.test.ts` covering: collapsed→expanded on listening transition, expanded→collapsed after 5000ms idle with no intent, sticky-expanded for clarifying/recovering/tool-confirmation, idle-fade opacity at ≥5000ms idle, pointer-enter restores opacity to 1.0, user `dismiss` intent collapses sticky panels, sticky persists with `autoCollapseAt: null`.
+- [x] 1.1 Write `apps/desktop-app/src/__tests__/lib/island-state.test.ts` covering: listening/thinking/speaking remain orb-only until click, expanded→collapsed after 8000ms idle with no intent, sticky-expanded for clarifying/recovering/tool-confirmation, idle-fade opacity at ≥5000ms idle, pointer-enter restores opacity to 1.0, user `dismiss` intent collapses sticky panels, sticky persists with `autoCollapseAt: null`.
 - [x] 1.2 Implement `apps/desktop-app/src/lib/island-state.ts` exporting `IslandPhase`, `IslandIntent`, `IslandState`, and a pure reducer `computeIslandState(input)` that satisfies 1.1. No React, no timers — purely functional.
 - [x] 1.3 Run `pnpm --filter desktop-app test -- island-state` and confirm green.
 
 ## 2. Design tokens & color palette
 
-- [x] 2.1 Add `--orb-idle`, `--orb-listening`, `--orb-thinking`, `--orb-speaking`, `--orb-interrupted`, `--orb-recovering`, `--orb-error` CSS custom properties to `apps/desktop-app/src/index.css` (oklch values per design.md Decision 8).
+- [x] 2.1 Add `--orb-idle`, `--orb-listen`, `--orb-think`, `--orb-speak`, `--orb-error`, `--orb-task`, dark surface tokens, and motion easing tokens to `apps/desktop-app/src/index.css`.
 - [x] 2.2 Add a "State-semantic exception: floating island" subsection to `design-system/voiceagent/MASTER.md` documenting the override and listing the new tokens.
 
 ## 3. Electron main: window topology
@@ -22,12 +22,12 @@
 ## 4. Renderer: VoiceOrb redesign
 
 - [x] 4.1 Rewrite `apps/desktop-app/src/__tests__/components/VoiceOrb.test.tsx` to assert: state→fill via `--orb-{state}` class, size clamp to `[12, 32]`, opacity prop applied to wrapper, `aria-label` per state, no `framer-motion` import.
-- [x] 4.2 Rewrite `apps/desktop-app/src/components/VoiceOrb.tsx` to render a single circular SVG with state-driven `--orb-*` color, optional `size` prop (default 40, clamp 20–48), `opacity` prop with 600ms transition, no decorative outer ring.
+- [x] 4.2 Rewrite `apps/desktop-app/src/components/VoiceOrb.tsx` to render a CSS-driven circular state visualizer with no SVG chrome, no inline styles, semantic state color tokens, and CSS-only motion.
 - [x] 4.3 Run `pnpm --filter desktop-app test -- VoiceOrb` and confirm green.
 
 ## 5. Renderer: FloatingIsland page
 
-- [x] 5.1 Write `apps/desktop-app/src/__tests__/pages/FloatingIsland.test.tsx` covering: collapsed phase shows only the orb (no `Card`/`Sheet`/`Dialog`), expanded phase shows ≤3 transcript lines + task label + Interrupt button, listening transition auto-expands within 100ms, tool confirmation forces expanded-sticky and renders inline (no Dialog), Interrupt click invokes `window.electronAPI.island.interrupt()` and auto-denies a pending confirmation, idle-return collapses after 5s with no intent, drag region applied only to panel header (`-webkit-app-region: drag`).
+- [x] 5.1 Write `apps/desktop-app/src/__tests__/pages/FloatingIsland.test.tsx` covering: collapsed phase shows only the orb (no `Card`/`Sheet`/`Dialog`), listening stays orb-only until click, expanded phase shows compact panel/transcript, tool confirmation forces expanded-sticky and renders inline (no Dialog), Interrupt click invokes `window.electronAPI.island.interrupt()` and auto-denies a pending confirmation, idle-return collapses after 8s with no intent, and drag/click regions are explicit.
 - [x] 5.2 Create `apps/desktop-app/src/pages/FloatingIsland.tsx` consuming `useDesktopSession`, `createVoiceSurfacePresentation`, and `computeIslandState`. Render the orb in the bottom-right of the 360×360 transparent window in collapsed phase; render a 320px panel in expanded phases. Use shadcn `Button` (variant `destructive`) for Interrupt with `Tooltip`.
 - [x] 5.3 Replace the legacy `VoiceSession.tsx` reference in the desktop app router with `FloatingIsland.tsx`. Delete `VoiceSession.tsx` and its test file (the prior change's surface is fully superseded).
 - [x] 5.4 Verify all interactive elements (Interrupt, Allow, Deny, Dismiss) have `-webkit-app-region: no-drag` styling.
@@ -48,7 +48,7 @@
 
 ## 8. E2E and visual checks
 
-- [ ] 8.1 Add `apps/desktop-app/src/e2e/floating-island.spec.ts` (Playwright): launch app, assert orb window is 360×360 frameless, click orb to expand, simulate listening event to auto-expand, simulate tool confirmation to render inline, click Interrupt and assert IPC fires.
+- [ ] 8.1 Add `apps/desktop-app/src/e2e/floating-island.spec.ts` (Playwright): launch app, assert orb window is frameless/transparent, listening remains orb-only, click orb to expand, simulate tool confirmation to render inline, click Interrupt and assert IPC fires.
 - [ ] 8.2 Capture screenshots `floating-island-collapsed.png`, `floating-island-expanded.png`, `floating-island-tool-confirm.png`, `floating-island-toast.png` and save under `apps/desktop-app/test-results/`.
 
 ## 9. Validation & finalization

@@ -11,7 +11,9 @@ const mockState = vi.hoisted(() => ({
     | "connecting"
     | "connected"
     | "error",
-  connect: vi.fn<(_token: string) => Promise<void>>().mockResolvedValue(undefined),
+  connect: vi
+    .fn<(_token: string) => Promise<void>>()
+    .mockResolvedValue(undefined),
 }));
 
 vi.mock("@/hooks/useDesktopSession", () => ({
@@ -56,7 +58,7 @@ describe("FloatingIsland", () => {
     expect(container.querySelector("[data-radix-dialog-overlay]")).toBeNull();
   });
 
-  it("auto-expands to expanded phase when surface state is listening", async () => {
+  it("keeps listening as an orb-only state until the user opens the panel", async () => {
     mockState.voiceEvents = [
       {
         type: "voice:agent-state",
@@ -67,6 +69,11 @@ describe("FloatingIsland", () => {
       },
     ];
     renderIsland();
+    expect(screen.getByTestId("floating-island-root")).toHaveAttribute(
+      "data-phase",
+      "collapsed",
+    );
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
     expect(screen.getByTestId("floating-island-root")).toHaveAttribute(
       "data-phase",
       "expanded",
@@ -102,7 +109,7 @@ describe("FloatingIsland", () => {
     expect(mockState.connect).toHaveBeenCalledWith("auth-token-1");
   });
 
-  it("renders at most 3 transcript lines when expanded", () => {
+  it("renders transcript turns when expanded", () => {
     mockState.voiceEvents = [
       {
         type: "voice:agent-state",
@@ -145,15 +152,16 @@ describe("FloatingIsland", () => {
       },
     ];
     renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
     const transcript = screen.getByTestId("floating-island-transcript");
-    expect(transcript.querySelectorAll("span")).toHaveLength(3);
+    expect(screen.getAllByTestId("floating-island-turn")).toHaveLength(4);
     expect(transcript.textContent).toContain("fourth line");
     expect(transcript.textContent).toContain("third line");
     expect(transcript.textContent).toContain("second line");
-    expect(transcript.textContent).not.toContain("first line");
+    expect(transcript.textContent).toContain("first line");
   });
 
-  it("renders inline tool confirmation (NOT a centered Dialog) and dispatches Allow", async () => {
+  it("renders inline tool confirmation (NOT a centered Dialog) and dispatches Confirm", async () => {
     mockState.voiceEvents = [];
     mockElectronAPI.getPendingToolConfirmations.mockResolvedValue([
       {
@@ -177,8 +185,8 @@ describe("FloatingIsland", () => {
     ).toBeInTheDocument();
     expect(container.querySelector("[role='dialog']")).toBeNull();
 
-    const allow = screen.getByRole("button", { name: "Allow" });
-    fireEvent.click(allow);
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    fireEvent.click(confirm);
     await act(() => Promise.resolve());
     expect(mockElectronAPI.respondToToolConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({ id: "cf-1", approved: true }),
@@ -206,6 +214,7 @@ describe("FloatingIsland", () => {
       },
     ]);
     renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
     await act(() => Promise.resolve());
     const interruptButton = screen.getByTestId("floating-island-interrupt");
     fireEvent.click(interruptButton);
@@ -228,6 +237,7 @@ describe("FloatingIsland", () => {
       },
     ];
     renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
     const panel = screen.getByTestId("floating-island-panel");
     expect(panel.getAttribute("data-app-region")).toBe("drag");
     const header = screen.getByTestId("floating-island-header");
@@ -247,6 +257,7 @@ describe("FloatingIsland", () => {
       },
     ];
     renderIsland();
+    fireEvent.click(screen.getByTestId("floating-island-orb-button"));
     expect(screen.getByTestId("floating-island-root")).toHaveAttribute(
       "data-phase",
       "expanded",

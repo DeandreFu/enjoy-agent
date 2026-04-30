@@ -61,7 +61,7 @@ For each UI surface, define the visible structure in plain terms before writing 
 
 For the desktop floating island, the default contract is:
 
-- Collapsed: one 36-44px state orb in a transparent 360x360 always-on-top window.
+- Collapsed: one state-sized orb (idle 12px, listening 20px, thinking/error 16px, speaking 16-32px equivalent motion) centered in a 48px click target.
 - Expanded: one 320px compact island panel, not a page card.
 - Header/body/footer are allowed only if the panel remains compact.
 - No global nav, no account menu, no dashboard connection card, no explanatory paragraph.
@@ -109,7 +109,7 @@ Do not rely only on unit tests for visual UI changes, but also do not trust desk
 Review the screenshots against this checklist:
 
 - Does the first glance match the intended surface type?
-- Is the primary visual element large enough to read and click?
+- Is the primary visual element semantically sized while the click target remains at least 48px?
 - Is there unnecessary chrome such as nav, account menus, page cards, or helper prose?
 - Is the text density appropriate for the surface size?
 - Are interaction affordances obvious: click, drag, interrupt, approve, deny?
@@ -139,7 +139,7 @@ The minimum completion bar for UI changes is:
 Apply these rules specifically to `apps/desktop-app/src/pages/FloatingIsland.tsx` and related Electron window code:
 
 - The floating island MUST NOT render `Dashboard`, account navigation, or a full connection card inside the orb window.
-- The collapsed orb SHOULD be 36-44px, not 12-24px.
+- The collapsed orb SHOULD follow state-driven sizing from the authoritative UI spec, with a 48px click target.
 - The expanded panel SHOULD stay around 320px wide and compact enough to feel like an island.
 - The main panel background or header SHOULD be draggable; all buttons MUST be `no-drag`.
 - Tool confirmation MUST remain inline in the panel, never a centered dialog.

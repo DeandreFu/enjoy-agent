@@ -8,7 +8,6 @@ import {
 } from "@voiceagent/voice-protocol";
 import { useDesktopSession } from "@/hooks/useDesktopSession";
 import { VoiceOrb } from "@/components/VoiceOrb";
-import { Button } from "@/components/ui/button";
 import {
   computeIslandState,
   type IslandIntent,
@@ -18,13 +17,14 @@ import {
   createVoiceSurfacePresentation,
   type VoiceSurfacePresentation,
 } from "@/lib/voice-surface";
+import "./FloatingIsland.css";
 
 type Props = {
   onDisconnect: () => void;
   onSignOut: () => void;
 };
 
-const TRANSCRIPT_LINE_LIMIT = 3;
+const TRANSCRIPT_LINE_LIMIT = 6;
 const IDLE_TICK_MS = 1_000;
 const CONVERSATION_STORAGE_KEY = "voice-session:messages";
 
@@ -64,6 +64,12 @@ function deriveTaskLabel(presentation: VoiceSurfacePresentation): string {
   if (presentation.clarification)
     return `Clarifying: ${presentation.clarification.transcript}`;
   return presentation.stateLabel;
+}
+
+function formatToolPreview(request: ToolConfirmationRequest): string {
+  const preview = request.paramsPreview.trim().replace(/\s+/g, " ");
+  const truncated = preview.length > 36 ? `${preview.slice(0, 33)}...` : preview;
+  return `${request.toolName}("${truncated}")`;
 }
 
 function normalizedContent(content: string): string {
@@ -230,9 +236,6 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
     setLastIntentAt(Date.now());
   }, []);
 
-  // ── Auto-expand on listening transition (idle → listening) within ~100ms is satisfied by
-  // computeIslandState classifying "listening" as ACTIVE (immediate phase: "expanded").
-
   const handleInterrupt = useCallback(async (): Promise<void> => {
     dispatchIntent("interrupt");
     // Auto-deny in-flight tool confirmations (also done in main as a safety net)
@@ -291,28 +294,27 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
 
   const isCollapsed = islandState.phase === "collapsed";
   const isSticky = islandState.phase === "expanded-sticky";
+  const showInterrupt =
+    presentation.surfaceState === "speaking" || Boolean(activeConfirmation);
 
   return (
     <div
-      className="relative flex h-screen w-screen items-end justify-end p-3"
+      className="floating-island-root"
       data-testid="floating-island-root"
       data-phase={islandState.phase}
       data-island="true"
-      style={{ background: "transparent" }}
     >
       {isCollapsed ? (
         <button
           type="button"
           aria-label="Expand voice agent"
           data-testid="floating-island-orb-button"
-          className="cursor-pointer rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+          className="floating-island-orb-button app-region-no-drag"
           onClick={() => dispatchIntent("click")}
           onPointerEnter={() => dispatchIntent("pointer-enter")}
         >
           <VoiceOrb
             state={presentation.orbState}
-            size={40}
             opacity={islandState.opacity}
           />
         </button>
@@ -321,126 +323,113 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
           aria-label="Voice agent panel"
           data-testid="floating-island-panel"
           data-app-region="drag"
-          className="flex w-80 cursor-grab flex-col gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur-md active:cursor-grabbing"
-          style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
+          className={
+            activeConfirmation
+              ? "floating-island-panel confirm-dialog app-region-drag"
+              : "floating-island-panel app-region-drag"
+          }
         >
-          {/* Header — drag region (only here, NOT on interactive elements) */}
           <div
-            className="flex items-center justify-between"
+            className="panel-header app-region-drag"
             data-testid="floating-island-header"
             data-app-region="drag"
-            style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
           >
-            <div className="flex items-center gap-2">
-              <VoiceOrb state={presentation.orbState} size={20} />
-              <span className="truncate text-xs font-medium text-foreground">
-                {taskLabel}
-              </span>
-            </div>
+            <span
+              className="panel-status-dot"
+              data-state={presentation.orbState}
+              aria-hidden="true"
+            />
+            <span className="panel-status-text">{taskLabel}</span>
             <button
               type="button"
               aria-label="Collapse voice agent"
-              className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
-              style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+              className="panel-close app-region-no-drag"
               onClick={() => dispatchIntent("dismiss")}
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 14 14"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3 5l4 4 4-4"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              ×
             </button>
           </div>
 
-          {/* Body — either tool confirmation OR live transcript area */}
           {activeConfirmation ? (
-            <div
-              className="flex flex-col gap-2"
-              data-testid="floating-island-confirmation"
-            >
-              <div className="text-xs text-muted-foreground">
-                {activeConfirmation.toolName} ·{" "}
-                <span className="capitalize">
-                  {activeConfirmation.riskLevel}
-                </span>
+            <div data-testid="floating-island-confirmation">
+              <div className="confirm-header">
+                <span className="confirm-icon" aria-hidden="true" />
+                <span className="confirm-title">Confirm action</span>
               </div>
-              <pre className="max-h-24 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-[11px] leading-tight text-muted-foreground">
-                {activeConfirmation.paramsPreview}
-              </pre>
-              <div className="flex justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
+              <div className="confirm-body">
+                <span>About to execute:</span>
+                <code className="confirm-action-text">
+                  {formatToolPreview(activeConfirmation)}
+                </code>
+                <div className="confirm-warning">
+                  {activeConfirmation.riskLevel === "high"
+                    ? "This action may be irreversible."
+                    : "Review before continuing."}
+                </div>
+              </div>
+              <div className="confirm-actions app-region-no-drag">
+                <button
+                  type="button"
+                  className="panel-btn panel-btn-cancel app-region-no-drag"
                   onClick={() =>
                     void handleConfirmationDecision(activeConfirmation, false)
                   }
-                  style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
                 >
                   Deny
-                </Button>
-                <Button
-                  size="sm"
+                </button>
+                <button
+                  type="button"
+                  className="panel-btn panel-btn-confirm app-region-no-drag"
                   onClick={() =>
                     void handleConfirmationDecision(activeConfirmation, true)
                   }
-                  style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
                 >
-                  Allow
-                </Button>
+                  Confirm
+                </button>
               </div>
             </div>
           ) : needsConnection ? (
             <div
-              className="flex items-center justify-between gap-3"
+              className="connection-panel app-region-no-drag"
               data-testid="floating-island-connection"
-              style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
             >
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-foreground">
+              <div className="connection-copy">
+                <div className="connection-title">
                   {presentation.stateLabel}
                 </div>
-                <div className="truncate text-xs text-muted-foreground">
+                <div className="connection-meta">
                   {connectionStatus === "connecting"
                     ? "Preparing session"
-                    : "Voice agent idle"}
+                    : "Ready to connect"}
                 </div>
               </div>
-              <Button
-                size="sm"
+              <button
+                type="button"
+                className="panel-btn panel-btn-primary app-region-no-drag"
                 onClick={() => void handleConnect()}
                 disabled={connectionStatus === "connecting"}
-                style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
               >
                 Connect
-              </Button>
+              </button>
             </div>
           ) : (
             <div
-              className="flex flex-col gap-1"
+              className="transcript app-region-no-drag"
               data-testid="floating-island-transcript"
             >
               {transcriptLines.length === 0 ? (
-                <span className="text-xs italic text-muted-foreground">
-                  Waiting for speech…
+                <span className="panel-empty">
+                  Waiting for speech
                 </span>
               ) : (
                 transcriptLines.map((line) => (
                   <span
                     key={line.id}
+                    data-testid="floating-island-turn"
                     className={
                       line.isFinal
-                        ? "truncate text-xs text-foreground"
-                        : "truncate text-xs italic text-muted-foreground"
+                        ? "turn turn-user"
+                        : "turn turn-user turn-partial"
                     }
                   >
                     {line.text}
@@ -450,38 +439,35 @@ export function FloatingIsland({ onDisconnect }: Props): JSX.Element {
             </div>
           )}
 
-          {/* Footer — Interrupt + (recovery hint when sticky) */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[11px] text-muted-foreground">
+          <div className="action-row app-region-no-drag">
+            <span className="panel-footer-meta">
               {isSticky
-                ? "Awaiting your acknowledgement"
+                ? "Action required"
                 : conversationMessages.length > 0
                   ? `${conversationMessages.length} messages saved`
                   : ""}
             </span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void handleDisconnect()}
-                disabled={connectionStatus !== "connected"}
-                style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-              >
-                Disconnect
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
+            {showInterrupt ? (
+              <button
+                type="button"
                 aria-label="Interrupt"
                 title="Stop the current response and any running tool"
                 data-testid="floating-island-interrupt"
                 data-app-region="no-drag"
+                className="panel-btn panel-btn-interrupt app-region-no-drag"
                 onClick={() => void handleInterrupt()}
-                style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
               >
                 Interrupt
-              </Button>
-            </div>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="panel-btn panel-btn-stop app-region-no-drag"
+              onClick={() => void handleDisconnect()}
+              disabled={connectionStatus !== "connected"}
+            >
+              End
+            </button>
           </div>
         </section>
       )}

@@ -32,17 +32,16 @@ The desktop floating island is a state surface, not a brand surface. Inside `app
 
 Use these orb tokens from `apps/desktop-app/src/index.css`:
 
-| State       | Token               | Meaning                           |
-| ----------- | ------------------- | --------------------------------- |
-| Idle        | `--orb-idle`        | Available, low-noise presence     |
-| Listening   | `--orb-listening`   | User speech is being captured     |
-| Thinking    | `--orb-thinking`    | Agent is processing               |
-| Speaking    | `--orb-speaking`    | Agent is responding               |
-| Interrupted | `--orb-interrupted` | User requested a hard stop        |
-| Recovering  | `--orb-recovering`  | Recoverable failure / retry state |
-| Error       | `--orb-error`       | Blocking error                    |
+| State     | Token          | Meaning                       |
+| --------- | -------------- | ----------------------------- |
+| Idle      | `--orb-idle`   | Available, low-noise presence |
+| Listening | `--orb-listen` | User speech is being captured |
+| Thinking  | `--orb-think`  | Agent is processing           |
+| Speaking  | `--orb-speak`  | Agent is responding           |
+| Error     | `--orb-error`  | Blocking error / hard stop    |
+| Task      | `--orb-task`   | Background tool execution     |
 
-Floating-island orb sizing defaults to `40px` and clamps to `20-48px`. Do not shrink the collapsed entry point into a tiny status indicator.
+Floating-island orb sizing is state-driven: idle `12px`, listening `20px`, thinking/error `16px`, speaking `16-32px` equivalent motion inside a `48px` click target. Do not turn the orb into a large brand badge or decorative assistant avatar.
 
 ### Typography
 

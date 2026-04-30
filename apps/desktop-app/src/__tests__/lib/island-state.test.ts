@@ -38,7 +38,7 @@ describe("computeIslandState", () => {
     expect(result.opacity).toBe(1);
   });
 
-  it("expands when surfaceState transitions to listening", () => {
+  it("does not auto-expand when surfaceState transitions to listening", () => {
     const result = computeIslandState({
       presentation: basePresentation({ surfaceState: "listening" }),
       lastIntent: null,
@@ -46,10 +46,10 @@ describe("computeIslandState", () => {
       idleSinceMs: 0,
       now: 1000,
     });
-    expect(result.phase).toBe("expanded");
+    expect(result.phase).toBe("collapsed");
   });
 
-  it("expands when surfaceState is thinking or speaking", () => {
+  it("keeps thinking and speaking as orb-only states until user clicks", () => {
     expect(
       computeIslandState({
         presentation: basePresentation({ surfaceState: "thinking" }),
@@ -58,7 +58,7 @@ describe("computeIslandState", () => {
         idleSinceMs: 0,
         now: 0,
       }).phase,
-    ).toBe("expanded");
+    ).toBe("collapsed");
     expect(
       computeIslandState({
         presentation: basePresentation({ surfaceState: "speaking" }),
@@ -67,7 +67,7 @@ describe("computeIslandState", () => {
         idleSinceMs: 0,
         now: 0,
       }).phase,
-    ).toBe("expanded");
+    ).toBe("collapsed");
   });
 
   it("returns expanded-sticky when clarifying", () => {
@@ -125,7 +125,7 @@ describe("computeIslandState", () => {
     expect(result.phase).toBe("collapsed");
   });
 
-  it("stays expanded for 5s after idle returns when user clicked", () => {
+  it("stays expanded for 8s after idle returns when user clicked", () => {
     const result = computeIslandState({
       presentation: basePresentation({ surfaceState: "idle" }),
       lastIntent: "click",
@@ -134,16 +134,16 @@ describe("computeIslandState", () => {
       now: 4000,
     });
     expect(result.phase).toBe("expanded");
-    expect(result.autoCollapseAt).toBe(6000);
+    expect(result.autoCollapseAt).toBe(9000);
   });
 
-  it("collapses after 5s have elapsed since the last user click intent", () => {
+  it("collapses after 8s have elapsed since the last user click intent", () => {
     const result = computeIslandState({
       presentation: basePresentation({ surfaceState: "idle" }),
       lastIntent: "click",
       lastIntentAt: 1000,
-      idleSinceMs: 6000,
-      now: 7000,
+      idleSinceMs: 9000,
+      now: 9000,
     });
     expect(result.phase).toBe("collapsed");
   });
@@ -182,7 +182,7 @@ describe("computeIslandState", () => {
     expect(result.opacity).toBe(1);
   });
 
-  it("never fades opacity while expanded or sticky", () => {
+  it("does not fade non-idle voice states even while collapsed", () => {
     const result = computeIslandState({
       presentation: basePresentation({ surfaceState: "speaking" }),
       lastIntent: null,
@@ -215,7 +215,7 @@ describe("computeIslandState", () => {
     expect(result.phase).toBe("expanded");
   });
 
-  it("returns autoCollapseAt: null while expanded due to active surfaceState", () => {
+  it("returns autoCollapseAt: null while collapsed due to active surfaceState", () => {
     const result = computeIslandState({
       presentation: basePresentation({ surfaceState: "listening" }),
       lastIntent: null,
@@ -223,6 +223,7 @@ describe("computeIslandState", () => {
       idleSinceMs: 0,
       now: 0,
     });
+    expect(result.phase).toBe("collapsed");
     expect(result.autoCollapseAt).toBeNull();
   });
 });

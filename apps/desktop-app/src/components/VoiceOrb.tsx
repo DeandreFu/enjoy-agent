@@ -1,12 +1,11 @@
 import type { JSX } from "react";
 import { cn } from "@/lib/utils";
 import type { VoiceOrbState } from "@/lib/voice-surface";
+import "./VoiceOrb.css";
 
 type Props = {
   /** State-driven color and motion. Defaults to "idle" if not provided. */
   state?: VoiceOrbState;
-  /** Diameter in pixels; clamped to [20, 48] for desktop clickability. */
-  size?: number;
   /** Outer-wrapper opacity for idle-fade behavior; clamped to [0, 1]. */
   opacity?: number;
   /** Optional accessible label override. */
@@ -27,84 +26,33 @@ const STATE_LABELS: Record<VoiceOrbState, string> = {
 
 const STATE_COLOR_VAR: Record<VoiceOrbState, string> = {
   idle: "var(--orb-idle)",
-  listening: "var(--orb-listening)",
-  holding: "var(--orb-listening)",
-  thinking: "var(--orb-thinking)",
-  speaking: "var(--orb-speaking)",
+  listening: "var(--orb-listen)",
+  holding: "var(--orb-listen)",
+  thinking: "var(--orb-think)",
+  speaking: "var(--orb-speak)",
   interrupted: "var(--orb-interrupted)",
-  recovering: "var(--orb-recovering)",
+  recovering: "var(--orb-task)",
   error: "var(--orb-error)",
 };
 
-const STATE_ANIMATION: Record<VoiceOrbState, string> = {
-  idle: "",
-  listening: "animate-pulse",
-  holding: "animate-pulse",
-  thinking: "animate-pulse-ring",
-  speaking: "animate-pulse",
-  interrupted: "",
-  recovering: "animate-pulse",
-  error: "",
-};
-
-const SIZE_MIN = 20;
-const SIZE_MAX = 48;
-const SIZE_DEFAULT = 40;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
 export function VoiceOrb({
   state = "idle",
-  size = SIZE_DEFAULT,
   opacity = 1,
   label,
   className,
 }: Props): JSX.Element {
-  const clampedSize = clamp(Math.round(size), SIZE_MIN, SIZE_MAX);
-  const clampedOpacity = clamp(opacity, 0, 1);
   const ariaLabel = label ?? STATE_LABELS[state];
-  const fillColor = STATE_COLOR_VAR[state];
-  const animation = STATE_ANIMATION[state];
-  const cx = clampedSize / 2;
-  const cy = clampedSize / 2;
-  const r = clampedSize / 2 - 1;
+  const faded = opacity < 1;
 
   return (
     <div
       data-testid="voice-orb-frame"
       data-state={state}
-      className={cn("inline-flex items-center justify-center", className)}
-      style={{
-        width: clampedSize,
-        height: clampedSize,
-        opacity: clampedOpacity,
-        transition: "opacity 600ms ease-out",
-      }}
-    >
-      <svg
-        width={clampedSize}
-        height={clampedSize}
-        viewBox={`0 0 ${clampedSize} ${clampedSize}`}
-        role="img"
-        aria-label={ariaLabel}
-        className="overflow-visible"
-      >
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r}
-          className={cn("transition-[fill,filter] duration-300", animation)}
-          style={{
-            fill: fillColor,
-            filter:
-              state === "idle"
-                ? "none"
-                : `drop-shadow(0 0 ${Math.max(2, clampedSize / 4)}px ${fillColor})`,
-          }}
-        />
-      </svg>
-    </div>
+      data-faded={faded ? "true" : "false"}
+      data-color-token={STATE_COLOR_VAR[state]}
+      role="img"
+      aria-label={ariaLabel}
+      className={cn("voice-orb", className)}
+    />
   );
 }

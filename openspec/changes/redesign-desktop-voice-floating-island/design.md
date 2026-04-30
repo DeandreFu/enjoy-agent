@@ -12,7 +12,7 @@ Current desktop architecture: single `BrowserWindow` (1280×800, default chrome)
 
 - Replace the work-surface shell with a floating-island shell: dot ↔ panel ↔ toast — three transient surfaces, one logical entity.
 - Make the orb a state machine where every visible pixel is meaningful: color = state, opacity = recency, size = expansion phase.
-- Auto-expand the panel exactly when user attention is required (own speech detected, tool confirmation, recoverable failure) — not because the user clicked into the app.
+- Keep routine voice activity in the orb itself; open the panel only when the user clicks or when a blocking confirmation requires explicit action.
 - Preserve conversation persistence and tool audit, but relocate them out of the orb's primary surface to an opt-in console window.
 - Treat the design system as a _contributor_ rather than an authority on the island: state semantics outrank brand palette inside the dot.
 - Keep `voice-surface.ts` as the single source of truth for state-to-presentation mapping; add only the new intents (`interrupt`, `expand`, `collapse`).
@@ -29,7 +29,7 @@ Current desktop architecture: single `BrowserWindow` (1280×800, default chrome)
 
 ### Decision 1: Window topology — "orb + opt-in console + transient toast"
 
-The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px to allow expanded-panel headroom; the dot itself defaults to 40px and clamps to 20–48px). A second **console window** (1024×720, standard chrome) is created _lazily_ on user request (tray menu, hotkey, or click-through from a toast) for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
+The app boots straight into a frameless transparent always-on-top **orb window** (~360×360px in the current foundation slice, with the visual orb centered in a 48px click target; the authoritative MVP target is a 48×48 OrbWindow plus separate 320px PanelWindow). A second **console/settings surface** is created later for history/settings/audit. A third **toast window** (frameless, transparent, no-focus, ~360×72px) is created on demand per task-completion event and auto-closes.
 
 - **Alternative considered:** single window that morphs between orb and full app. Rejected: forces frameless+chromed transitions that flicker on Linux/X11, blocks always-on-top semantics for the console, and re-creates the "AI dominates the viewport" failure when history opens.
 - **Alternative considered:** native macOS-style menu-bar item only (no orb window). Rejected: cross-platform inconsistency on Windows/Linux where tray ergonomics differ; the user explicitly named "screen corner dot" as the canonical surface.
@@ -47,7 +47,7 @@ The orb window is a fixed-size transparent rectangle. Inside, the React tree ren
 │                                    ┌────────────────────────┐           │
 │                                    │ ● live transcript line │ 320x  │   │
 │            ●                       │ ● live transcript line │ ~220  │   │
-│         (40px, bottom-right)       │ ● live transcript line │       │   │
+│         (12-32px, bottom-right)    │ ● live transcript line │       │   │
 │                                    │ ───────────────────── │       │   │
 │                                    │ ▸ task name · ▰▰▱      │       │   │
 │                                    │ [× Interrupt] [⌄]      │       │   │
@@ -126,11 +126,11 @@ Add to `apps/desktop-app/src/index.css`:
 
 ```
 --orb-idle:        oklch(0.65 0   0)    /* neutral gray */
---orb-listening:   oklch(0.74 0.13 230) /* tuned cyan/blue */
---orb-thinking:    oklch(0.96 0.01 240) /* near-white */
---orb-speaking:    oklch(0.78 0.15 150) /* fresh green */
---orb-interrupted: oklch(0.72 0.18 50)  /* amber */
---orb-error:       oklch(0.65 0.20 25)  /* red */
+--orb-listen: #378ADD
+--orb-think:  #888780
+--orb-speak:  #1D9E75
+--orb-error:  #E24B4A
+--orb-task:   #EF9F27
 ```
 
 Document in `design-system/voiceagent/MASTER.md` under a "State-semantic exception: floating island" section.
@@ -148,7 +148,7 @@ Document in `design-system/voiceagent/MASTER.md` under a "State-semantic excepti
 - **[Risk] Wayland/X11 always-on-top + transparency reliability** → Mitigation: feature-detect with `app.commandLine.appendSwitch('enable-features=UseOzonePlatform')` already in use; document fallback (`alwaysOnTop: false` + draggable) for known-broken DEs in `doc/06-desktop.md`. Keep the console window as a usable fallback if the orb misbehaves.
 - **[Risk] Frameless drag region accidentally covering interactive elements** → Mitigation: explicit CSS `-webkit-app-region: no-drag` on every button/input; Playwright E2E that verifies click-through on Interrupt and Allow/Deny.
 - **[Risk] Multi-window IPC fanout drift** → Mitigation: centralize all new channels in a single `electron/main/island.ipc.ts` with a typed channel registry; preload uses `as const` literal channel names; main validates payloads with zod.
-- **[Risk] Auto-expand on every listening event becomes its own noise** → Mitigation: only auto-expand on transition `idle → listening`, not on subsequent listening events; auto-collapse 5s after `idle` returns AND no user intent.
+- **[Risk] Panel auto-opening becomes its own noise** → Mitigation: listening/thinking/speaking stay orb-only; only click and blocking confirmations open the panel; auto-collapse after 8s of inactivity.
 - **[Risk] Toast spam during chained tool calls** → Mitigation: the toast surfaces only the final user-visible task completion (debounce window 1500ms after last `voice:speaking-finished`); intermediate tool completions stay silent.
 - **[Risk] Test surface explosion across three windows** → Mitigation: keep state logic (`island-state.ts`, `voice-surface.ts`) pure-functional with unit tests as the bulk of coverage; one Playwright E2E happy-path per window covers wiring.
 - **[Trade-off] Console window adds a second renderer & a second LiveKit subscription model** → We do NOT mount LiveKit in the console; it reads only from the persisted store and from new read-only IPC (`history:get`, `audit:get`). LiveKit stays in the orb renderer only.

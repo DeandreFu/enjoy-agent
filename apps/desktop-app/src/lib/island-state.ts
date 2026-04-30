@@ -1,7 +1,4 @@
-import type {
-  VoiceSurfacePresentation,
-  VoiceSurfaceState,
-} from "./voice-surface";
+import type { VoiceSurfacePresentation, VoiceSurfaceState } from "./voice-surface";
 
 export type IslandPhase = "collapsed" | "expanded" | "expanded-sticky";
 
@@ -23,20 +20,10 @@ export type ComputeIslandStateInput = {
   now: number;
 };
 
-const AUTO_COLLAPSE_GRACE_MS = 5_000;
+const AUTO_COLLAPSE_GRACE_MS = 8_000;
 const IDLE_FADE_THRESHOLD_MS = 5_000;
 const FADED_OPACITY = 0.3;
 const FULL_OPACITY = 1;
-
-const ACTIVE_SURFACE_STATES: ReadonlySet<VoiceSurfaceState> =
-  new Set<VoiceSurfaceState>([
-    "connecting",
-    "listening",
-    "holding",
-    "thinking",
-    "speaking",
-    "interrupted",
-  ]);
 
 const STICKY_SURFACE_STATES: ReadonlySet<VoiceSurfaceState> =
   new Set<VoiceSurfaceState>(["clarifying", "recovering", "error"]);
@@ -70,12 +57,7 @@ export function computeIslandState({
     };
   }
 
-  // 3) Active voice states force expanded.
-  if (ACTIVE_SURFACE_STATES.has(presentation.surfaceState)) {
-    return { phase: "expanded", opacity: FULL_OPACITY, autoCollapseAt: null };
-  }
-
-  // 4) Recent click/interrupt intent keeps panel open for a grace window.
+  // 3) Recent click/interrupt intent keeps panel open for a grace window.
   if (
     (lastIntent === "click" || lastIntent === "interrupt") &&
     lastIntentAt !== null
@@ -90,7 +72,7 @@ export function computeIslandState({
     }
   }
 
-  // 5) Otherwise we're collapsed; opacity fades after 5s idle.
+  // 4) Otherwise we're collapsed; the orb itself visualizes live voice states.
   const fadedByIdle =
     presentation.surfaceState === "idle" &&
     idleSinceMs >= IDLE_FADE_THRESHOLD_MS &&

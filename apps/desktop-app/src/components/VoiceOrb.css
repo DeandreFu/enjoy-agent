@@ -1,0 +1,112 @@
+.voice-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--orb-idle);
+  transition:
+    background-color 200ms ease-in-out,
+    width 150ms ease-in-out,
+    height 150ms ease-in-out,
+    opacity 200ms ease-in-out;
+}
+
+.voice-orb[data-state="idle"] {
+  width: 12px;
+  height: 12px;
+  background: var(--orb-idle);
+}
+
+.voice-orb[data-state="listening"],
+.voice-orb[data-state="holding"] {
+  width: 20px;
+  height: 20px;
+  background: var(--orb-listen);
+  animation: orb-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-orb[data-state="thinking"] {
+  width: 16px;
+  height: 16px;
+  background: conic-gradient(transparent 0deg 270deg, var(--orb-think) 270deg 360deg);
+  animation: orb-spin 0.9s linear infinite;
+}
+
+.voice-orb[data-state="speaking"] {
+  width: 24px;
+  height: 24px;
+  background: var(--orb-speak);
+  animation: orb-speak 1.2s ease-in-out infinite;
+  transition:
+    width 60ms ease-out,
+    height 60ms ease-out,
+    background-color 200ms ease-in-out,
+    opacity 200ms ease-in-out;
+}
+
+.voice-orb[data-state="recovering"] {
+  width: 16px;
+  height: 16px;
+  background: var(--orb-task);
+  animation: orb-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-orb[data-state="interrupted"],
+.voice-orb[data-state="error"] {
+  width: 16px;
+  height: 16px;
+  background: var(--orb-error);
+  animation: orb-error-pulse 1.4s ease-in-out 3;
+}
+
+.voice-orb[data-faded="true"] {
+  opacity: 0.3;
+}
+
+@keyframes orb-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.82;
+  }
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orb-speak {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes orb-error-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  35% {
+    opacity: 0.15;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb {
+    animation: none !important;
+    transition: none;
+  }
+}

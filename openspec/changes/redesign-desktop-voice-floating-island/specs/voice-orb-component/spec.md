@@ -2,31 +2,31 @@
 
 ### Requirement: VoiceOrb renders as a state-driven dot
 
-`src/components/VoiceOrb.tsx` SHALL export a `VoiceOrb` component accepting `{ state: VoiceOrbState; size?: number; opacity?: number }` props. It renders a single circular SVG element whose fill color is bound to a `--orb-{state}` CSS custom property and whose intrinsic size SHALL default to 40px and SHALL accept any value in the range 20–48px.
+`src/components/VoiceOrb.tsx` SHALL export a `VoiceOrb` component accepting `{ state: VoiceOrbState; opacity?: number }` props. It renders a single CSS-driven circular element whose color, size, and motion are bound to semantic state attributes. The visual orb is centered in a 48px click target outside the component.
 
 #### Scenario: State drives color
 
 - **WHEN** `state="listening"`
-- **THEN** the rendered SVG circle's fill is `var(--orb-listening)`
+- **THEN** the orb element uses the semantic token `var(--orb-listen)`
 
 #### Scenario: State drives motion
 
 - **WHEN** `state` is `listening`, `thinking`, or `speaking`
-- **THEN** the orb element animates with a state-appropriate Tailwind keyframe class (`animate-pulse` for `listening`, a slow shimmer for `thinking`, a wave-like pulse for `speaking`); other states render statically
+- **THEN** the orb element animates with CSS only: listening pulses, thinking spins via conic gradient, speaking breathes, and idle remains still
 
-#### Scenario: Size prop respects 20–48px envelope
+#### Scenario: State controls visual size
 
-- **WHEN** a `size` value outside `[12, 32]` is passed
-- **THEN** the component clamps to the nearest bound and the SVG `width` and `height` reflect the clamped value
+- **WHEN** the orb state changes
+- **THEN** CSS applies the design-spec size for that state: idle 12px, listening 20px, thinking/error 16px, and speaking 16-32px equivalent motion
 
 #### Scenario: Idle-fade via opacity prop
 
 - **WHEN** `opacity={0.3}` is passed
-- **THEN** the orb's outer wrapper applies the corresponding inline opacity and transitions changes over 600ms
+- **THEN** the orb marks itself as faded via `data-faded="true"` and CSS applies the opacity transition
 
 ### Requirement: VoiceOrb is accessible
 
-The SVG element SHALL include `role="img"` and an `aria-label` derived from the current `state` (e.g., "Voice agent is listening", "Voice agent is idle", "Voice agent encountered an error").
+The orb element SHALL include `role="img"` and an `aria-label` derived from the current `state` (e.g., "Voice agent is listening", "Voice agent is idle", "Voice agent encountered an error").
 
 #### Scenario: Screen reader receives state description
 
@@ -38,9 +38,9 @@ The SVG element SHALL include `role="img"` and an `aria-label` derived from the 
 - **WHEN** `state="error"`
 - **THEN** the SVG `aria-label` reads "Voice agent encountered an error"
 
-### Requirement: VoiceOrb uses only Tailwind + SVG (no external animation library)
+### Requirement: VoiceOrb uses only CSS (no external animation library)
 
-The component SHALL NOT import any third-party animation library (Framer Motion, GSAP, etc.). All animation is achieved via Tailwind `animate-*` classes, CSS custom properties, and inline opacity transitions.
+The component SHALL NOT import any third-party animation library (Framer Motion, GSAP, etc.). All animation is achieved via a co-located CSS file and CSS custom properties; no SVG or Tailwind animation class is required for the orb itself.
 
 #### Scenario: Bundle remains free of animation libraries
 

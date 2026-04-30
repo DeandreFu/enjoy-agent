@@ -20,58 +20,49 @@ describe("VoiceOrb", () => {
     },
   );
 
-  it("defaults to a 40px dot with full opacity", () => {
+  it("renders a CSS-driven orb without SVG chrome", () => {
     render(<VoiceOrb />);
     const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "40px", height: "40px", opacity: "1" });
-  });
-
-  it("clamps oversized values to 48px", () => {
-    render(<VoiceOrb state="idle" size={128} />);
-    const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "48px", height: "48px" });
-  });
-
-  it("clamps undersized values to 20px", () => {
-    render(<VoiceOrb state="idle" size={4} />);
-    const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ width: "20px", height: "20px" });
+    expect(frame).toHaveClass("voice-orb");
+    expect(frame.querySelector("svg")).toBeNull();
   });
 
   it("applies the requested opacity", () => {
     render(<VoiceOrb state="idle" opacity={0.3} />);
     const frame = screen.getByTestId("voice-orb-frame");
-    expect(frame).toHaveStyle({ opacity: "0.3" });
+    expect(frame).toHaveAttribute("data-faded", "true");
   });
 
   it("uses the listening color token when state is listening", () => {
-    const { container } = render(<VoiceOrb state="listening" />);
-    const circle = container.querySelector("circle");
-    expect(circle).not.toBeNull();
-    expect(circle?.getAttribute("style") ?? "").toContain(
-      "var(--orb-listening)",
+    render(<VoiceOrb state="listening" />);
+    expect(screen.getByTestId("voice-orb-frame")).toHaveAttribute(
+      "data-color-token",
+      "var(--orb-listen)",
     );
   });
 
   it("uses the speaking color token when state is speaking", () => {
-    const { container } = render(<VoiceOrb state="speaking" />);
-    const circle = container.querySelector("circle");
-    expect(circle?.getAttribute("style") ?? "").toContain(
-      "var(--orb-speaking)",
+    render(<VoiceOrb state="speaking" />);
+    expect(screen.getByTestId("voice-orb-frame")).toHaveAttribute(
+      "data-color-token",
+      "var(--orb-speak)",
     );
   });
 
-  it("animates listening with animate-pulse", () => {
-    const { container } = render(<VoiceOrb state="listening" />);
-    const circle = container.querySelector("circle");
-    expect(circle).toHaveClass("animate-pulse");
+  it("exposes listening through state data for CSS animation", () => {
+    render(<VoiceOrb state="listening" />);
+    expect(screen.getByTestId("voice-orb-frame")).toHaveAttribute(
+      "data-state",
+      "listening",
+    );
   });
 
-  it("does not animate idle state", () => {
-    const { container } = render(<VoiceOrb state="idle" />);
-    const circle = container.querySelector("circle");
-    expect(circle).not.toHaveClass("animate-pulse");
-    expect(circle).not.toHaveClass("animate-pulse-ring");
+  it("does not fade when opacity is full", () => {
+    render(<VoiceOrb state="idle" />);
+    expect(screen.getByTestId("voice-orb-frame")).toHaveAttribute(
+      "data-faded",
+      "false",
+    );
   });
 
   it("accepts a custom aria-label override", () => {
