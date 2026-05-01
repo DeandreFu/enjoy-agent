@@ -25,10 +25,16 @@ import {
 const LIVEKIT_URL = (import.meta.env["VITE_LIVEKIT_URL"] as string) ?? "";
 
 type ConnectionStatus = "idle" | "connecting" | "connected" | "error";
+type LatencyCue = "user-turn-complete" | "assistant-start";
 
-function playShortCue(frequency: number, durationMs: number): void {
+function areVoiceCuesMuted(): boolean {
+  return window.localStorage.getItem("voice:cues-muted") === "true";
+}
+
+function playShortCue(frequency: number, durationMs: number): boolean {
+  if (areVoiceCuesMuted()) return false;
   const AudioContextConstructor = window.AudioContext;
-  if (!AudioContextConstructor) return;
+  if (!AudioContextConstructor) return false;
   try {
     const audioContext = new AudioContextConstructor();
     const oscillator = audioContext.createOscillator();
@@ -43,9 +49,48 @@ function playShortCue(frequency: number, durationMs: number): void {
     gain.connect(audioContext.destination);
     oscillator.start(startAt);
     oscillator.stop(stopAt);
+    return true;
   } catch {
     // Audio cues are best-effort and must never break voice transport.
+    return false;
   }
+}
+
+function logLatencyCue(input: {
+  cue: LatencyCue;
+  receivedAtMs: number;
+  playedAtMs: number;
+  budgetMs: number;
+  muted: boolean;
+}): void {
+  window.electronAPI.debugLog("info", "voice.latency.renderer_cue", {
+    cue: input.cue,
+    receivedAtMs: input.receivedAtMs,
+    playedAtMs: input.playedAtMs,
+    latencyMs: input.playedAtMs - input.receivedAtMs,
+    budgetMs: input.budgetMs,
+    muted: input.muted,
+  });
+}
+
+function handleLatencyCue(input: {
+  cue: LatencyCue;
+  frequency: number;
+  durationMs: number;
+  budgetMs: number;
+  receivedAtMs: number;
+}): void {
+  const muted = areVoiceCuesMuted();
+  if (!muted) {
+    playShortCue(input.frequency, input.durationMs);
+  }
+  logLatencyCue({
+    cue: input.cue,
+    receivedAtMs: input.receivedAtMs,
+    playedAtMs: performance.now(),
+    budgetMs: input.budgetMs,
+    muted,
+  });
 }
 
 export type DesktopSessionContextType = {
@@ -187,6 +232,7 @@ export function DesktopSessionProvider({
 
           room.on(RoomEvent.DataReceived, (payload: Uint8Array) => {
             try {
+              const receivedAtMs = performance.now();
               const text = new TextDecoder().decode(payload);
               const rawMessage: unknown = JSON.parse(text);
               const bridgeRequest =
@@ -244,14 +290,26 @@ export function DesktopSessionProvider({
                   voiceEvent.data.oldState === "speaking" &&
                   voiceEvent.data.newState !== "speaking"
                 ) {
-                  playShortCue(440, 80);
+                  handleLatencyCue({
+                    cue: "user-turn-complete",
+                    frequency: 440,
+                    durationMs: 80,
+                    budgetMs: 200,
+                    receivedAtMs,
+                  });
                 }
                 if (
                   voiceEvent.data.type === "voice:agent-state" &&
                   voiceEvent.data.newState === "speaking" &&
                   voiceEvent.data.oldState !== "speaking"
                 ) {
-                  playShortCue(660, 45);
+                  handleLatencyCue({
+                    cue: "assistant-start",
+                    frequency: 660,
+                    durationMs: 45,
+                    budgetMs: 50,
+                    receivedAtMs,
+                  });
                 }
                 if (
                   voiceEvent.data.type === "voice:agent-state" &&

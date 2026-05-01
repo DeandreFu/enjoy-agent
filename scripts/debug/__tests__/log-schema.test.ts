@@ -7,7 +7,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LogLineSchema } from "../log-schema.js";
+import {
+  LogLineSchema,
+  PerceivedLatencyMilestonePayloadSchema,
+} from "../log-schema.js";
 
 describe("LogLineSchema", () => {
   it("accepts a minimal valid line", () => {
@@ -104,6 +107,42 @@ describe("LogLineSchema", () => {
       // runId missing
       event: "agent.started",
     });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts perceived-latency milestone payloads", () => {
+    const payload = {
+      userSpeechEndMs: 0,
+      firstUiFeedbackMs: 120,
+      assistantSpeakingStartMs: 980,
+      firstTtsChunkMs: 1320,
+      firstRendererPlaybackMs: null,
+    };
+
+    expect(
+      PerceivedLatencyMilestonePayloadSchema.safeParse(payload).success,
+    ).toBe(true);
+    expect(
+      LogLineSchema.safeParse({
+        ts: "2026-04-30T12:00:00.000Z",
+        level: "info",
+        source: "harness",
+        runId: "01J0KZ7QABCDEF",
+        event: "voice.latency.milestones",
+        payload,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects negative perceived-latency milestone values", () => {
+    const result = PerceivedLatencyMilestonePayloadSchema.safeParse({
+      userSpeechEndMs: 0,
+      firstUiFeedbackMs: -1,
+      assistantSpeakingStartMs: 980,
+      firstTtsChunkMs: 1320,
+      firstRendererPlaybackMs: null,
+    });
+
     expect(result.success).toBe(false);
   });
 });

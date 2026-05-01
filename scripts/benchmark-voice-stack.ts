@@ -21,6 +21,16 @@ type BenchResult = {
 type TtsBenchResult = {
   result: BenchResult;
   audio: Uint8Array;
+  firstChunkMs: number | null;
+  completedMs: number;
+};
+
+type VoiceLatencyMilestones = {
+  userSpeechEndMs: number | null;
+  firstUiFeedbackMs: number | null;
+  assistantSpeakingStartMs: number | null;
+  firstTtsChunkMs: number | null;
+  firstRendererPlaybackMs: number | null;
 };
 
 function loadDotEnv(path: string): Record<string, string> {
@@ -49,6 +59,13 @@ function readConfig(
   envFile: Record<string, string>,
 ): string {
   return process.env[name] ?? envFile[name] ?? fallback;
+}
+
+function readOptionalNumber(name: string): number | null {
+  const rawValue = process.env[name];
+  if (rawValue === undefined || rawValue.trim() === "") return null;
+  const value = Number(rawValue);
+  return Number.isFinite(value) ? value : null;
 }
 
 function hostUrl(url: string, fallback: string): string {
@@ -136,6 +153,48 @@ async function timed<T>(
   return { value, latencyMs: performance.now() - start };
 }
 
+async function readStreamWithFirstChunkTiming(
+  response: Response,
+  startMs: number,
+): Promise<{
+  payload: Uint8Array;
+  firstChunkMs: number | null;
+  completedMs: number;
+}> {
+  if (!response.body) {
+    const payload = new Uint8Array(await response.arrayBuffer());
+    const completedMs = performance.now() - startMs;
+    return {
+      payload,
+      firstChunkMs: payload.byteLength > 0 ? completedMs : null,
+      completedMs,
+    };
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  let firstChunkMs: number | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value.byteLength === 0) continue;
+    if (firstChunkMs === null) firstChunkMs = performance.now() - startMs;
+    chunks.push(value);
+    totalBytes += value.byteLength;
+  }
+
+  const payload = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    payload.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return { payload, firstChunkMs, completedMs: performance.now() - startMs };
+}
+
 async function fetchHealth(
   name: string,
   url: string,
@@ -162,29 +221,48 @@ async function benchTts(
   text: string,
   voice: string,
 ): Promise<TtsBenchResult> {
-  const { value: response, latencyMs } = await timed(() =>
-    fetch(`${url}/v1/audio/speech`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        input: text,
-        voice,
-        response_format: "wav",
-      }),
+  const startMs = performance.now();
+  const response = await fetch(`${url}/v1/audio/speech`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      input: text,
+      voice,
+      response_format: "wav",
     }),
-  );
-  const payload = new Uint8Array(await response.arrayBuffer());
+  });
+  const headerMs = performance.now() - startMs;
+  const { payload, firstChunkMs, completedMs } =
+    await readStreamWithFirstChunkTiming(response, startMs);
   return {
     result: {
       name: "fish-speech-api.tts",
       ok: response.ok && payload.byteLength > 44,
-      latencyMs,
-      detail: `voice=${voice} bytes=${payload.byteLength} contentType=${response.headers.get("content-type") ?? ""}`,
+      latencyMs: completedMs,
+      detail: `voice=${voice} bytes=${payload.byteLength} header=${headerMs.toFixed(0)}ms firstChunk=${firstChunkMs?.toFixed(0) ?? "n/a"}ms contentType=${response.headers.get("content-type") ?? ""}`,
     },
     audio: payload,
+    firstChunkMs,
+    completedMs,
+  };
+}
+
+function buildVoiceLatencyMilestones(
+  tts: TtsBenchResult,
+): VoiceLatencyMilestones {
+  return {
+    userSpeechEndMs: readOptionalNumber("VOICE_BENCH_USER_SPEECH_END_MS"),
+    firstUiFeedbackMs: readOptionalNumber("VOICE_BENCH_FIRST_UI_FEEDBACK_MS"),
+    assistantSpeakingStartMs: readOptionalNumber(
+      "VOICE_BENCH_ASSISTANT_SPEAKING_START_MS",
+    ),
+    firstTtsChunkMs: tts.firstChunkMs,
+    firstRendererPlaybackMs: readOptionalNumber(
+      "VOICE_BENCH_FIRST_RENDERER_PLAYBACK_MS",
+    ),
   };
 }
 
@@ -274,6 +352,7 @@ async function main(): Promise<void> {
     await fetchHealth("fish-speech-api.health", fishUrl, fishToken),
   ];
   const tts = await benchTts(fishUrl, fishToken, text, voice);
+  const latencyMilestones = buildVoiceLatencyMilestones(tts);
   const savedPath = maybeSaveBenchAudio(saveDir, voice, tts.audio);
   const sttAudio = audio.byteLength > 0 ? audio : tts.audio;
   const sttExpectedText =
@@ -284,6 +363,7 @@ async function main(): Promise<void> {
     await benchStt(whisperUrl, whisperToken, sttAudio, sttExpectedText),
   ];
   for (const result of results) printResult(result);
+  console.log(`voice.latency.milestones ${JSON.stringify(latencyMilestones)}`);
   if (savedPath) console.log(`audio.saved ${savedPath}`);
   console.log(`gpu.after ${gpuSnapshot()}`);
 }

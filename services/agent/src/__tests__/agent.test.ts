@@ -80,6 +80,9 @@ describe("createAgentInstructions", () => {
 
     expect(instructions).toContain("low-confidence");
     expect(instructions).toContain("desktop tools");
+    expect(instructions).toContain(
+      "Keep spoken replies under 20 Chinese characters",
+    );
     expect(instructions).toMatch(/do not execute desktop tools/i);
   });
 });

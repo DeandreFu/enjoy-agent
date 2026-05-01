@@ -48,6 +48,7 @@ export function createAgentInstructions(input: {
 
   return [
     baseInstructions,
+    "Keep spoken replies under 20 Chinese characters unless the user explicitly asks for details. Do not rely on TTS token limits to shorten speech.",
     "Voice policy: if a turn is low-confidence or sounds incomplete, ask a short clarification before planning. For underspecified commands, ask the user to continue or narrow the target. Do not execute desktop tools until the user's intent and target are clear.",
   ].join("\n\n");
 }

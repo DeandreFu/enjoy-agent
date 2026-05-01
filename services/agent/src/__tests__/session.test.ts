@@ -81,7 +81,7 @@ describe("createFishTTS", () => {
   it("creates TTS instance when FISH_SPEECH_API_URL is set", () => {
     const tts = createFishTTS();
     expect(tts).toBeDefined();
-    expect((tts as { type: string }).type).toBe("tts");
+    expect(tts.label).toBe("fish-speech.TTS");
   });
 
   it("normalizes TTS baseURL to the OpenAI-compatible v1 root", () => {

@@ -6,7 +6,15 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel
-from .tts import load_model, is_model_loaded, resolve_runtime_options, synthesize
+from .tts import (
+    load_model,
+    is_model_loaded,
+    resolve_force_buffered_tts,
+    resolve_runtime_options,
+    synthesize,
+    synthesize_pcm_chunks,
+    synthesize_wav_streamed,
+)
 
 FISH_SPEECH_API_KEY = os.environ.get("FISH_SPEECH_API_KEY", "")
 
@@ -72,6 +80,40 @@ def _wav_to_pcm_24khz(wav_bytes: bytes) -> bytes:
     return resampled.tobytes()
 
 
+def _chunk_bytes(audio_bytes: bytes, chunk_size: int = 4096):
+    for i in range(0, len(audio_bytes), chunk_size):
+        yield audio_bytes[i:i + chunk_size]
+
+
+def audio_chunks(text: str, voice: str, response_format: str):
+    if response_format == "pcm" and not resolve_force_buffered_tts():
+        yield from synthesize_pcm_chunks(text, voice=voice)
+        return
+
+    if response_format == "wav" and not resolve_force_buffered_tts():
+        yield from _chunk_bytes(synthesize_wav_streamed(text, voice=voice))
+        return
+
+    audio_bytes = synthesize(text, voice=voice)
+    if response_format == "pcm":
+        audio_bytes = _wav_to_pcm_24khz(audio_bytes)
+    yield from _chunk_bytes(audio_bytes)
+
+
+def media_type_for_response_format(response_format: str) -> str:
+    if response_format == "pcm":
+        return "audio/pcm"
+    if response_format == "mp3":
+        return "audio/mpeg"
+    if response_format == "opus":
+        return "audio/opus"
+    if response_format == "aac":
+        return "audio/aac"
+    if response_format == "flac":
+        return "audio/flac"
+    return "audio/wav"
+
+
 @app.get("/health")
 async def health():
     vram_mb = 0
@@ -97,23 +139,14 @@ async def speech(
     verify_auth(authorization)
 
     try:
-        audio_bytes = synthesize(request.input, voice=request.voice)
+        stream = audio_chunks(request.input, request.voice,
+                              request.response_format)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    if request.response_format == "pcm":
-        audio_bytes = _wav_to_pcm_24khz(audio_bytes)
-        media_type = "audio/pcm"
-    else:
-        # Synthesis natively produces WAV; compressed formats are accepted for
-        # compatibility but transcoding is not performed.
-        media_type = "audio/wav"
-
-    def audio_stream():
-        chunk_size = 4096
-        for i in range(0, len(audio_bytes), chunk_size):
-            yield audio_bytes[i:i + chunk_size]
-
-    return StreamingResponse(audio_stream(), media_type=media_type)
+    return StreamingResponse(
+        stream,
+        media_type=media_type_for_response_format(request.response_format),
+    )

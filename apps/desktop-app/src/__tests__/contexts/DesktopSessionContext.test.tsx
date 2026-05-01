@@ -125,6 +125,7 @@ describe("DesktopSessionProvider", () => {
       { name: "README.md", isDirectory: false },
       { name: "apps", isDirectory: true },
     ]);
+    window.localStorage.clear();
   });
 
   it("coalesces concurrent connect calls into one LiveKit room", async () => {
@@ -425,5 +426,69 @@ describe("DesktopSessionProvider", () => {
     await waitFor(() => {
       expect(AudioContextMock).toHaveBeenCalledTimes(2);
     });
+
+    expect(mockElectronAPI.debugLog).toHaveBeenCalledWith(
+      "info",
+      "voice.latency.renderer_cue",
+      expect.objectContaining({
+        cue: "user-turn-complete",
+        latencyMs: expect.any(Number),
+        budgetMs: 200,
+        muted: false,
+      }),
+    );
+    expect(mockElectronAPI.debugLog).toHaveBeenCalledWith(
+      "info",
+      "voice.latency.renderer_cue",
+      expect.objectContaining({
+        cue: "assistant-start",
+        latencyMs: expect.any(Number),
+        budgetMs: 50,
+        muted: false,
+      }),
+    );
+  });
+
+  it("honors the settings-ready cue mute hook while keeping telemetry", async () => {
+    const AudioContextMock = vi.fn(() => ({
+      currentTime: 0,
+      destination: {},
+      createOscillator: vi.fn(),
+      createGain: vi.fn(),
+    }));
+    Object.defineProperty(window, "AudioContext", {
+      value: AudioContextMock,
+      configurable: true,
+    });
+    window.localStorage.setItem("voice:cues-muted", "true");
+    const { getSession } = renderSessionProbe();
+
+    await waitFor(() => expect(getSession().deviceId).toBe("test-device-id"));
+
+    await act(async () => {
+      await getSession().connect("auth-token");
+    });
+
+    act(() => {
+      liveKitMock.instances[0]?.emit(
+        "data-received",
+        new TextEncoder().encode(
+          JSON.stringify({
+            type: "voice:agent-state",
+            id: "assistant-started-speaking-muted",
+            oldState: "thinking",
+            newState: "speaking",
+            createdAt: 1777519000200,
+          }),
+        ),
+      );
+    });
+
+    expect(AudioContextMock).not.toHaveBeenCalled();
+    expect(mockElectronAPI.debugLog).toHaveBeenCalledWith(
+      "info",
+      "voice.latency.renderer_cue",
+      expect.objectContaining({ cue: "assistant-start", muted: true }),
+    );
   });
 });

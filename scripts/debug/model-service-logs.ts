@@ -12,7 +12,7 @@ export type ModelServiceSource = (typeof MODEL_SERVICE_SOURCES)[number];
 export type CollectDockerLogsOptions = {
   runId: string;
   repoRoot: string;
-  source: Extract<LogSource, "livekit" | ModelServiceSource>;
+  source: Extract<LogSource, "agent" | "livekit" | ModelServiceSource>;
   serviceName: string;
 };
 
@@ -33,7 +33,7 @@ function inferLevel(raw: string): LogLevel {
 export function normaliseDockerLogLine(
   raw: string,
   runId: string,
-  source: Extract<LogSource, "livekit" | ModelServiceSource>,
+  source: Extract<LogSource, "agent" | "livekit" | ModelServiceSource>,
 ): LogLine {
   try {
     const obj = JSON.parse(raw) as Record<string, unknown>;

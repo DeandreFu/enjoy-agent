@@ -1,3 +1,4 @@
+import { tts } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
 import { createWhisperSTT } from "./plugins/whisper-stt.js";
 import { createFishTTS } from "./plugins/fish-tts.js";
@@ -5,7 +6,7 @@ import { createFishTTS } from "./plugins/fish-tts.js";
 export type SessionConfig = {
   stt: openai.STT;
   llmModel: openai.LLM;
-  tts: openai.TTS;
+  tts: tts.TTS;
 };
 
 function normalizeOpenAIBaseURL(baseURL: string): string {

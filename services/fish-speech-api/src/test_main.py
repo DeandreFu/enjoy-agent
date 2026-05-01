@@ -5,6 +5,7 @@ import types
 import wave
 from dataclasses import dataclass
 
+import numpy as np
 import pytest
 from httpx import AsyncClient, ASGITransport
 
@@ -16,6 +17,33 @@ from src.main import app  # noqa: E402
 def is_valid_wav(data: bytes) -> bool:
     """Check if bytes start with a valid RIFF WAV header."""
     return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+
+@dataclass
+class FakeFishResult:
+    code: str
+    audio: tuple[int, np.ndarray] | None = None
+    error: str | None = None
+
+
+class FakeServeTTSRequest:
+    def __init__(self, **kwargs):
+        self.__dict__.update(kwargs)
+
+
+def install_fake_fish_schema(monkeypatch):
+    fake_schema = types.ModuleType("tools.schema")
+    fake_schema.ServeTTSRequest = FakeServeTTSRequest
+    fake_schema.ServeReferenceAudio = FakeServeReferenceAudio
+    fake_tools = types.ModuleType("tools")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.schema", fake_schema)
+
+
+@dataclass
+class FakeServeReferenceAudio:
+    audio: bytes
+    text: str
 
 
 @pytest.fixture
@@ -53,7 +81,7 @@ async def test_speech_response_format_mp3(transport):
             json={"model": "tts-1", "input": "Hello", "response_format": "mp3"},
         )
     assert resp.status_code == 200
-    assert resp.headers["content-type"] == "audio/wav"
+    assert resp.headers["content-type"] == "audio/mpeg"
     assert is_valid_wav(resp.content)
 
 
@@ -126,6 +154,116 @@ def test_mock_synthesize_returns_valid_wav():
     assert is_valid_wav(audio)
 
 
+def test_synthesize_pcm_chunks_streams_mocked_engine_chunks(monkeypatch):
+    import src.tts as tts
+
+    install_fake_fish_schema(monkeypatch)
+    requests = []
+
+    class FakeEngine:
+        def inference(self, request):
+            requests.append(request)
+            yield FakeFishResult("header", (24_000, b"wav-header"))
+            yield FakeFishResult("chunk", (24_000, np.array([0.25, -0.25], dtype=np.float32)))
+            yield FakeFishResult("chunk", (24_000, np.array([0.5], dtype=np.float32)))
+            yield FakeFishResult("final", (24_000, np.array([0.75], dtype=np.float32)))
+
+    monkeypatch.setattr(tts, "MOCK_GPU", False)
+    monkeypatch.setattr(tts, "_engine", FakeEngine())
+    monkeypatch.setattr(tts, "_sample_rate", 24_000)
+
+    chunks = list(tts.synthesize_pcm_chunks("hello", voice="default"))
+
+    assert requests[0].streaming is True
+    assert len(chunks) == 2
+    assert chunks[0] == np.array([8192, -8192], dtype=np.int16).tobytes()
+    assert chunks[1] == np.array([16384], dtype=np.int16).tobytes()
+
+
+def test_synthesize_pcm_chunks_resamples_engine_44100_to_24khz(monkeypatch):
+    import src.tts as tts
+
+    install_fake_fish_schema(monkeypatch)
+
+    # Engine yields 44100 Hz PCM; OpenAI PCM contract requires 24 kHz output,
+    # otherwise the agent's AudioByteStream(24000, ...) plays it pitch-shifted
+    # (e.g. female voice sounding male).
+    samples_a = np.full(441, 0.5, dtype=np.float32)
+    samples_b = np.full(441, -0.5, dtype=np.float32)
+
+    class FakeEngine:
+        def inference(self, request):
+            assert request.streaming is True
+            yield FakeFishResult("chunk", (44_100, samples_a))
+            yield FakeFishResult("chunk", (44_100, samples_b))
+
+    monkeypatch.setattr(tts, "MOCK_GPU", False)
+    monkeypatch.setattr(tts, "_engine", FakeEngine())
+    monkeypatch.setattr(tts, "_sample_rate", 44_100)
+
+    chunks = list(tts.synthesize_pcm_chunks("hello", voice="default"))
+
+    # Each 441 samples @44.1k = 10ms => 240 samples @24 kHz.
+    assert len(chunks) == 2
+    assert len(chunks[0]) == 240 * 2
+    assert len(chunks[1]) == 240 * 2
+
+
+def test_resample_pcm_is_identity_when_source_rate_already_24khz():
+    # Regression guard: if someone refactors `_resample_pcm_int16_to_24khz`
+    # into an unconditional resample, this catches the quality regression.
+    from src.tts import _resample_pcm_int16_to_24khz
+
+    pcm = np.array([0, 32_000, -32_000, 16_384],
+                   dtype=np.int16).tobytes()
+    assert _resample_pcm_int16_to_24khz(pcm, 24_000) == pcm
+
+
+def test_resample_pcm_handles_empty_chunk():
+    from src.tts import _resample_pcm_int16_to_24khz
+
+    assert _resample_pcm_int16_to_24khz(b"", 44_100) == b""
+
+
+def test_synthesize_wav_from_streamed_chunks_frames_valid_wav(monkeypatch):
+    import src.tts as tts
+
+    install_fake_fish_schema(monkeypatch)
+
+    class FakeEngine:
+        def inference(self, request):
+            assert request.streaming is True
+            yield FakeFishResult("chunk", (24_000, np.array([0.1, 0.2], dtype=np.float32)))
+            yield FakeFishResult("chunk", (24_000, np.array([-0.1], dtype=np.float32)))
+            yield FakeFishResult("final", None)
+
+    monkeypatch.setattr(tts, "MOCK_GPU", False)
+    monkeypatch.setattr(tts, "_engine", FakeEngine())
+    monkeypatch.setattr(tts, "_sample_rate", 24_000)
+
+    audio = tts.synthesize_wav_streamed("hello", voice="default")
+
+    assert is_valid_wav(audio)
+    with wave.open(io.BytesIO(audio), "rb") as wav_file:
+        assert wav_file.getframerate() == 24_000
+        assert wav_file.getnframes() == 3
+
+
+def test_force_buffered_tts_flag_skips_streaming_engine(monkeypatch):
+    import src.main as main
+    import src.tts as tts
+
+    def fail_stream(*_args, **_kwargs):
+        raise AssertionError("streaming path should not be used")
+
+    monkeypatch.setenv("FISH_SPEECH_FORCE_BUFFERED_TTS", "true")
+    monkeypatch.setattr(tts, "synthesize_pcm_chunks", fail_stream)
+    monkeypatch.setattr(main, "synthesize", lambda _text,
+                        voice="default": tts._make_silence_wav())
+
+    assert list(main.audio_chunks("hello", "default", "pcm"))
+
+
 def test_resolve_max_new_tokens_defaults_to_interactive_bound(monkeypatch):
     from src.tts import resolve_max_new_tokens
 
@@ -141,7 +279,10 @@ def test_resolve_max_new_tokens_clamps_invalid_values(monkeypatch):
     assert resolve_max_new_tokens() == 1024
 
     monkeypatch.setenv("FISH_SPEECH_MAX_NEW_TOKENS", "8")
-    assert resolve_max_new_tokens() == 16
+    assert resolve_max_new_tokens() == 96
+
+    monkeypatch.setenv("FISH_SPEECH_MAX_NEW_TOKENS", "32")
+    assert resolve_max_new_tokens() == 96
 
     monkeypatch.setenv("FISH_SPEECH_MAX_NEW_TOKENS", "not-a-number")
     assert resolve_max_new_tokens() == 128

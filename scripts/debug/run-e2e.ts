@@ -83,6 +83,12 @@ async function main(): Promise<void> {
     collectDockerServiceLogs({
       runId,
       repoRoot: root,
+      source: "agent",
+      serviceName: "agent",
+    }),
+    collectDockerServiceLogs({
+      runId,
+      repoRoot: root,
       source: "livekit",
       serviceName: "livekit",
     }),

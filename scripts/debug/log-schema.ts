@@ -28,6 +28,17 @@ export const LogSourceSchema = z.enum([
 ]);
 export type LogSource = z.infer<typeof LogSourceSchema>;
 
+export const PerceivedLatencyMilestonePayloadSchema = z.object({
+  userSpeechEndMs: z.number().nonnegative().nullable(),
+  firstUiFeedbackMs: z.number().nonnegative().nullable(),
+  assistantSpeakingStartMs: z.number().nonnegative().nullable(),
+  firstTtsChunkMs: z.number().nonnegative().nullable(),
+  firstRendererPlaybackMs: z.number().nonnegative().nullable(),
+});
+export type PerceivedLatencyMilestonePayload = z.infer<
+  typeof PerceivedLatencyMilestonePayloadSchema
+>;
+
 export const LogLineSchema = z.object({
   ts: z.string().min(1),
   level: LogLevelSchema,
