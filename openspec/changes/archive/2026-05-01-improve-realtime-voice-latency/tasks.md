@@ -32,4 +32,4 @@
 - [x] 5.1 Run OpenSpec strict validation for `improve-realtime-voice-latency`.
 - [x] 5.2 Record before/after latency numbers in `doc/cases/` or `docs/debug/`.
 - [x] 5.3 Manually validate with developer voice hardware: first feedback, first assistant cue, and first audible TTS chunk.
-- [ ] 5.4 Commit as `feat(voice): improve realtime latency perception`.
+- [x] 5.4 Commit as `feat(voice): improve realtime latency perception`.
